@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { OsmImportSection } from "../_impor-osm/osm-import-section";
 import { CardQueueSection } from "../_kartu-digital/card-queue-section";
-import { PetaSection } from "../_peta/peta-section";
 import { adminSections } from "../sections";
+import { PetaSection } from "../_peta/peta-section";
 import { AdminWorkspace } from "../workspace";
 
 export function generateStaticParams() {
