@@ -29,6 +29,13 @@ async function Section({ params, searchParams }: Pick<PageProps<"/admin/[bagian]
       </AdminWorkspace>
     );
   }
+  if (section.slug === "kartu-digital") {
+    return (
+      <AdminWorkspace section={section}>
+        <CardQueueSection searchParams={await searchParams} />
+      </AdminWorkspace>
+    );
+  }
   return <AdminWorkspace section={section} />;
 }
 
