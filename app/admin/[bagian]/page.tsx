@@ -6,7 +6,7 @@ import { adminSections } from "../sections";
 import { PetaSection } from "../_peta/peta-section";
 import { AdminWorkspace } from "../workspace";
 
-// AI-31
+// AI-37
 export function generateStaticParams() {
   return adminSections.map(({ slug }) => ({ bagian: slug }));
 }
