@@ -1,4 +1,5 @@
 "use client";
+// AI-75: Digital Card Verification & Issuance Management
 
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
