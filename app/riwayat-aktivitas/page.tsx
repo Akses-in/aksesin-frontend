@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { placeReviewActivity } from "@/lib/place-reviews";
 import { readSavedPlaces, savedPlaceActivity } from "@/lib/saved-places";
 import { accountName, verifiedAccount } from "@/lib/supabase";
 import { RetryButton } from "../_components/retry-button";
@@ -19,6 +20,7 @@ async function UserActivities() {
   const [
     { data: commentRows, error: commentError },
     { data: contributionRows, error: contributionError },
+    { data: reviewRows, error: reviewError },
     { places: savedPlaces, error: savedError },
   ] = await Promise.all([
     supabase
@@ -33,12 +35,19 @@ async function UserActivities() {
       .eq("user_id", user.id)
       .order("submitted_at", { ascending: false })
       .limit(30),
+    supabase
+      .from("place_reviews")
+      .select("id, place_id, rating, comment, photos, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(30),
     readSavedPlaces(supabase, user.id),
   ]);
 
   const loadFailed = Boolean(
     (commentError && !missingTable(commentError.code)) ||
     (contributionError && !missingTable(contributionError.code)) ||
+    (reviewError && !missingTable(reviewError.code)) ||
     savedError,
   );
 
@@ -70,7 +79,7 @@ async function UserActivities() {
       created_at: c.created_at,
     }));
 
-    // 2. Resolve contributions & place names
+    // 2. Resolve place names for contributions & reviews
     const rawContributions = (contributionRows ?? []) as Array<{
       id: string;
       place_id: string;
@@ -78,10 +87,30 @@ async function UserActivities() {
       status: string;
       submitted_at: string;
     }>;
+
+    const rawReviews = (reviewRows ?? []) as Array<{
+      id: string;
+      place_id: string;
+      rating: number;
+      comment: string;
+      photos?: string[];
+      created_at: string;
+    }>;
+
     let placeMap = new Map<string, { name: string; address: string; category: string }>();
-    if (rawContributions.length) {
-      const placeIds = Array.from(new Set(rawContributions.map((c) => c.place_id).filter(Boolean)));
-      const { data: placeRows } = await supabase.from("places").select("id, name, address, category").in("id", placeIds);
+    const allPlaceIds = Array.from(
+      new Set([
+        ...rawContributions.map((c) => c.place_id),
+        ...rawReviews.map((r) => r.place_id),
+      ].filter(Boolean)),
+    );
+
+    if (allPlaceIds.length) {
+      const { data: placeRows } = await supabase
+        .from("places")
+        .select("id, name, address, category")
+        .in("id", allPlaceIds);
+
       placeMap = new Map(
         ((placeRows ?? []) as Array<{ id: string; name: string; address: string; category: string }>).map((p) => [
           p.id,
@@ -106,7 +135,17 @@ async function UserActivities() {
       };
     });
 
-    activities = [...commentItems, ...contributionItems, ...savedPlaces.map(savedPlaceActivity)].sort(
+    const reviewItems: ActivityItem[] = rawReviews.map((r) => {
+      const place = placeMap.get(r.place_id);
+      return placeReviewActivity(r, place);
+    });
+
+    activities = [
+      ...reviewItems,
+      ...commentItems,
+      ...contributionItems,
+      ...savedPlaces.map(savedPlaceActivity),
+    ].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
     );
   }

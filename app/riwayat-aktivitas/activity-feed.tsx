@@ -7,13 +7,15 @@ import { SavedPlaces } from "../lokasi-tersimpan/saved-places";
 
 export type ActivityItem = {
   id: string;
-  type: "comment" | "contribution" | "saved";
+  type: "comment" | "contribution" | "saved" | "review";
   title: string;
   subtitle?: string;
   message: string;
   badge: string;
   badgeClass: string;
   created_at: string;
+  photos?: string[];
+  rating?: number;
 };
 
 export function ActivityFeed({
@@ -23,19 +25,45 @@ export function ActivityFeed({
   items: ActivityItem[];
   savedPlaces: SavedPlace[];
 }) {
-  const [filter, setFilter] = useState<"all" | "comment" | "contribution" | "saved">("all");
+  const [filter, setFilter] = useState<"all" | "comment" | "review" | "saved">("all");
+  const [activePhoto, setActivePhoto] = useState<string | null>(null);
 
   const commentCount = items.filter((i) => i.type === "comment").length;
-  const contribCount = items.filter((i) => i.type === "contribution").length;
+  const reviewCount = items.filter((i) => i.type === "review" || i.type === "contribution").length;
 
   const filteredActivities = items.filter((item) => {
     if (filter === "comment") return item.type === "comment";
-    if (filter === "contribution") return item.type === "contribution";
+    if (filter === "review") return item.type === "review" || item.type === "contribution";
+    if (filter === "saved") return item.type === "saved";
     return true;
   });
 
   return (
     <div className="page-stack">
+      {/* Modal Lightbox Foto jika diklik */}
+      {activePhoto && (
+        <div
+          className="photo-lightbox-backdrop"
+          onClick={() => setActivePhoto(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tampilan foto bukti aksesibilitas"
+        >
+          <div className="photo-lightbox-content" onClick={(e) => e.stopPropagation()}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={activePhoto} alt="Foto kondisi aksesibilitas" className="photo-lightbox-img" />
+            <button
+              type="button"
+              className="photo-lightbox-close"
+              onClick={() => setActivePhoto(null)}
+              aria-label="Tutup foto"
+            >
+              ✕ Tutup
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Kartu Statistik Interaktif sebagai Tombol Filter */}
       <section className="activity-summary-grid" aria-label="Rangkuman dan filter aktivitas">
         <button
@@ -50,21 +78,11 @@ export function ActivityFeed({
 
         <button
           type="button"
-          className={`activity-stat-card ${filter === "comment" ? "active" : ""}`}
-          onClick={() => setFilter("comment")}
-          aria-pressed={filter === "comment"}
+          className={`activity-stat-card ${filter === "review" ? "active" : ""}`}
+          onClick={() => setFilter("review")}
+          aria-pressed={filter === "review"}
         >
-          <span className="activity-stat-val">{commentCount}</span>
-          <span className="activity-stat-label">Komentar Postingan</span>
-        </button>
-
-        <button
-          type="button"
-          className={`activity-stat-card ${filter === "contribution" ? "active" : ""}`}
-          onClick={() => setFilter("contribution")}
-          aria-pressed={filter === "contribution"}
-        >
-          <span className="activity-stat-val">{contribCount}</span>
+          <span className="activity-stat-val">{reviewCount}</span>
           <span className="activity-stat-label">Review Lokasi</span>
         </button>
 
@@ -77,6 +95,16 @@ export function ActivityFeed({
           <span className="activity-stat-val">{savedPlaces.length}</span>
           <span className="activity-stat-label">Simpan Lokasi</span>
         </button>
+
+        <button
+          type="button"
+          className={`activity-stat-card ${filter === "comment" ? "active" : ""}`}
+          onClick={() => setFilter("comment")}
+          aria-pressed={filter === "comment"}
+        >
+          <span className="activity-stat-val">{commentCount}</span>
+          <span className="activity-stat-label">Komentar Postingan</span>
+        </button>
       </section>
 
       {/* Konten Riwayat Berdasarkan Filter */}
@@ -85,28 +113,27 @@ export function ActivityFeed({
           <div className="profile-block-head">
             <h2 className="profile-block-title">
               {filter === "all" && "Semua Aktivitas Saya"}
+              {filter === "review" && "Review Lokasi Saya"}
+              {filter === "saved" && "Lokasi Tersimpan"}
               {filter === "comment" && "Komentar Postingan"}
-              {filter === "contribution" && "Review Lokasi"}
-              {filter === "saved" && "Lokasi tersimpan"}
             </h2>
           </div>
 
           {filter === "saved" ? (
             <SavedPlaces places={savedPlaces} showSearch={false} />
           ) : (
-            /* Tampilan Aktivitas (Semua, Komentar, Review Lokasi) */
             filteredActivities.length === 0 ? (
               <div className="empty-activity-card" role="status">
                 <p className="empty-activity-title">
                   {filter === "all" && "Belum ada aktivitas."}
+                  {filter === "review" && "Belum ada review lokasi. Kunjungi tempat di peta untuk memberikan ulasan aksesibilitas."}
                   {filter === "comment" && "Belum ada komentar."}
-                  {filter === "contribution" && "Belum ada review lokasi."}
                 </p>
               </div>
             ) : (
               <ol className="activity-list" aria-label="Daftar aktivitas saya">
                 {filteredActivities.map((item) => (
-                  <li className="activity-item" key={`${item.type}:${item.id}`}>
+                  <li className={`activity-item ${item.type === "review" ? "activity-item-review" : ""}`} key={`${item.type}:${item.id}`}>
                     <div className="status-heading">
                       <p className="activity-time">{formatDateId(item.created_at)}</p>
                       <span className={item.badgeClass}>{item.badge}</span>
@@ -114,6 +141,28 @@ export function ActivityFeed({
                     <p className="activity-title">{item.title}</p>
                     {item.subtitle && <p className="place-meta">{item.subtitle}</p>}
                     {item.message && <p className="activity-message">{item.message}</p>}
+
+                    {/* Foto-foto pendukung jika ada */}
+                    {item.photos && item.photos.length > 0 && (
+                      <div className="activity-photos-preview" aria-label="Foto pendukung review">
+                        {item.photos.map((src, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            className="activity-photo-thumb-btn"
+                            onClick={() => setActivePhoto(src)}
+                            title="Klik untuk memperbesar foto"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={src}
+                              alt={`Foto bukti aksesibilitas ${index + 1}`}
+                              className="activity-photo-thumb"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -124,4 +173,3 @@ export function ActivityFeed({
     </div>
   );
 }
-

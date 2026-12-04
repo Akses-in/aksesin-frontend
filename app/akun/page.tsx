@@ -29,7 +29,7 @@ function missingTable(code?: string) {
 
 type ActivityEntry = {
   id: string;
-  type: "comment" | "contribution" | "notification" | "saved";
+  type: "comment" | "contribution" | "notification" | "saved" | "review";
   badge?: string;
   badgeClass?: string;
   title: string;
@@ -46,6 +46,7 @@ async function Profile({ params }: { params: PageProps<"/akun">["searchParams"] 
     { data: activityRows, error: activityError },
     { data: commentRows, error: commentError },
     { data: contributionRows, error: contributionError },
+    { data: reviewRows, error: reviewError },
     { places: savedPlaces, error: savedError },
   ] = await Promise.all([
     supabase.from("accessibility_preferences")
@@ -62,6 +63,9 @@ async function Profile({ params }: { params: PageProps<"/akun">["searchParams"] 
     supabase.from("accessibility_contributions")
       .select("id, place_id, notes, status, submitted_at").eq("user_id", user.id)
       .order("submitted_at", { ascending: false }).limit(10),
+    supabase.from("place_reviews")
+      .select("id, place_id, rating, comment, created_at").eq("user_id", user.id)
+      .order("created_at", { ascending: false }).limit(10),
     readSavedPlaces(supabase, user.id),
   ]);
   const { keluar, tersimpan } = await params;
@@ -88,7 +92,6 @@ async function Profile({ params }: { params: PageProps<"/akun">["searchParams"] 
     }));
   }
 
-  let contributionActivities: ActivityEntry[] = [];
   const rawContributions = (contributionRows ?? []) as Array<{
     id: string;
     place_id: string;
@@ -96,31 +99,63 @@ async function Profile({ params }: { params: PageProps<"/akun">["searchParams"] 
     status: string;
     submitted_at: string;
   }>;
-  if (rawContributions.length) {
-    const placeIds = Array.from(new Set(rawContributions.map((c) => c.place_id).filter(Boolean)));
-    const { data: placeRows } = await supabase.from("places").select("id, name, address, category").in("id", placeIds);
-    const placeMap = new Map<string, { name: string; address?: string; category?: string }>(
+
+  const rawReviews = (reviewRows ?? []) as Array<{
+    id: string;
+    place_id: string;
+    rating: number;
+    comment: string;
+    created_at: string;
+  }>;
+
+  let placeMap = new Map<string, { name: string; address?: string; category?: string }>();
+  const allPlaceIds = Array.from(
+    new Set([
+      ...rawContributions.map((c) => c.place_id),
+      ...rawReviews.map((r) => r.place_id),
+    ].filter(Boolean)),
+  );
+
+  if (allPlaceIds.length) {
+    const { data: placeRows } = await supabase.from("places").select("id, name, address, category").in("id", allPlaceIds);
+    placeMap = new Map<string, { name: string; address?: string; category?: string }>(
       ((placeRows ?? []) as Array<{ id: string; name: string; address?: string; category?: string }>).map((p) => [
         p.id,
         { name: p.name, address: p.address, category: p.category },
       ]),
     );
-    contributionActivities = rawContributions.map((c) => {
-      const isApproved = c.status === "approved";
-      const isRejected = c.status === "rejected";
-      const place = placeMap.get(c.place_id);
-      return {
-        id: c.id,
-        type: "contribution",
-        badge: isApproved ? "Disetujui" : isRejected ? "Belum disetujui" : "Menunggu peninjauan",
-        badgeClass: isApproved ? "badge active" : isRejected ? "badge danger" : "badge warning",
-        title: `Review fasilitas di ${place?.name ?? "Lokasi Publik"}`,
-        subtitle: place?.address ? `${place.category ?? "Fasilitas"} · ${place.address}` : undefined,
-        message: c.notes,
-        created_at: c.submitted_at,
-      };
-    });
   }
+
+  const contributionActivities: ActivityEntry[] = rawContributions.map((c) => {
+    const isApproved = c.status === "approved";
+    const isRejected = c.status === "rejected";
+    const place = placeMap.get(c.place_id);
+    return {
+      id: c.id,
+      type: "contribution",
+      badge: isApproved ? "Disetujui" : isRejected ? "Belum disetujui" : "Menunggu peninjauan",
+      badgeClass: isApproved ? "badge active" : isRejected ? "badge danger" : "badge warning",
+      title: `Review fasilitas di ${place?.name ?? "Lokasi Publik"}`,
+      subtitle: place?.address ? `${place.category ?? "Fasilitas"} · ${place.address}` : undefined,
+      message: c.notes,
+      created_at: c.submitted_at,
+    };
+  });
+
+  const reviewActivities: ActivityEntry[] = rawReviews.map((r) => {
+    const place = placeMap.get(r.place_id);
+    const metaParts = [`★ ${r.rating}/5`, place?.category, place?.address].filter(Boolean);
+    return {
+      id: r.id,
+      type: "review",
+      badge: `★ ${r.rating}/5`,
+      badgeClass: "badge active",
+      title: `Memberikan review pada ${place?.name ?? "Lokasi Publik"}`,
+      subtitle: metaParts.join(" · "),
+      message: r.comment,
+      created_at: r.created_at,
+    };
+  });
 
   const notificationActivities: ActivityEntry[] = (
     (activityRows ?? []) as Array<Pick<CardNotificationRow, "id" | "title" | "message" | "created_at">>
@@ -133,6 +168,7 @@ async function Profile({ params }: { params: PageProps<"/akun">["searchParams"] 
   }));
 
   const activities: ActivityEntry[] = [
+    ...reviewActivities,
     ...commentActivities,
     ...contributionActivities,
     ...notificationActivities,
@@ -143,7 +179,8 @@ async function Profile({ params }: { params: PageProps<"/akun">["searchParams"] 
   const activityLoadFailed = Boolean(
     (activityError && !missingTable(activityError.code)) ||
     (commentError && !missingTable(commentError.code)) ||
-    (contributionError && !missingTable(contributionError.code))
+    (contributionError && !missingTable(contributionError.code)) ||
+    (reviewError && !missingTable(reviewError.code))
   );
   const cardStatus = latestCard ? cardStatusMap[latestCard.status] : null;
 
@@ -250,7 +287,7 @@ async function Profile({ params }: { params: PageProps<"/akun">["searchParams"] 
               <span className="activity-stat-label">Komentar Postingan</span>
             </div>
             <div className="activity-stat-card">
-              <span className="activity-stat-val">{contributionActivities.length}</span>
+              <span className="activity-stat-val">{contributionActivities.length + reviewActivities.length}</span>
               <span className="activity-stat-label">Review Lokasi</span>
             </div>
             <div className="activity-stat-card">
