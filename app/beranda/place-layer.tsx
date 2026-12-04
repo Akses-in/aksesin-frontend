@@ -17,6 +17,7 @@ import {
 import "./place-layer.css";
 import { ActionForm } from "../_components/action-form";
 import { addSavedPlace } from "../lokasi-tersimpan/place-actions";
+import { PlaceReviewsView } from "./place-reviews-view";
 
 type PublicPlace = {
   id: string;
@@ -559,6 +560,9 @@ function PlaceLayer({ map, savedPlaceIds }: { map: MapLibreMap; savedPlaceIds: s
               <p className="small muted">Belum ada informasi fasilitas aksesibilitas spesifik.</p>
             )}
           </div>
+
+          {/* Fitur Review & Rating Aksesibilitas */}
+          <PlaceReviewsView placeId={selected.id} placeName={selected.name} />
 
           <p className="small muted">
             Sumber: {selected.dataSource === "manual" ? "Manual (Admin Aksesin)" : "OpenStreetMap"}. Kondisi tempat bisa berubah,
