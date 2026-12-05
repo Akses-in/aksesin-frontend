@@ -306,24 +306,11 @@
 .place-review-modal-backdrop {
   position: fixed;
   inset: 0;
-  width: auto;
-  height: auto;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
+  background: rgba(15, 23, 42, 0.6);
+  z-index: 1000;
+  display: grid;
   place-items: center;
   padding: 16px;
-}
-
-.place-review-modal-backdrop[open] {
-  display: grid;
-}
-
-.place-review-modal-backdrop::backdrop {
-  background: rgba(15, 23, 42, 0.6);
   backdrop-filter: blur(2px);
 }
 

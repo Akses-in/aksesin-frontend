@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test lib/*.test.mts"
+ 
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

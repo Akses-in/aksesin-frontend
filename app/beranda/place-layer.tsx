@@ -22,6 +22,7 @@ import { matchPlace, type PlacePreferences } from "@/lib/preferences";
 import "./place-layer.css";
 import { ActionForm } from "../_components/action-form";
 import { addSavedPlace } from "../lokasi-tersimpan/place-actions";
+import { PlaceReviewsView } from "./place-reviews-view";
 import { PreferencesPanel } from "./preferences-panel";
 import { PlaceReviewsView } from "./place-reviews-view";
 
