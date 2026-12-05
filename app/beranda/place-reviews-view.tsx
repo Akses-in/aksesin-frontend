@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { Loader2, Star, Trash2, Edit3, Image as ImageIcon, X } from "lucide-react";
 import { formatDateId } from "@/lib/digital-card";
 import {
@@ -82,6 +82,7 @@ export function PlaceReviewsView({
   const [sort, setSort] = useState<"newest" | "highest" | "lowest">("newest");
   const [isLoading, setIsLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const reviewDialogRef = useRef<HTMLDialogElement>(null);
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
 
   // Form states
@@ -91,6 +92,14 @@ export function PlaceReviewsView({
   const [formPhotos, setFormPhotos] = useState<string[]>([]);
   const [formError, setFormError] = useState("");
   const [isPending, startTransition] = useTransition();
+
+  useLayoutEffect(() => {
+    const dialog = reviewDialogRef.current;
+    if (!isModalOpen || !dialog) return;
+
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isModalOpen]);
 
   const loadData = useCallback(async (currentSort = sort) => {
     setIsLoading(true);
@@ -418,15 +427,20 @@ export function PlaceReviewsView({
       )}
 
       {/* Modal Tulis / Edit Review */}
-      {isModalOpen && (
-        <div
-          className="place-review-modal-backdrop"
-          onClick={() => !isPending && setIsModalOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="review-modal-title"
-        >
-          <div className="place-review-modal-box" onClick={(e) => e.stopPropagation()}>
+      <dialog
+        ref={reviewDialogRef}
+        className="place-review-modal-backdrop"
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !isPending) setIsModalOpen(false);
+        }}
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!isPending) setIsModalOpen(false);
+        }}
+        aria-labelledby="review-modal-title"
+      >
+        {isModalOpen && (
+          <div className="place-review-modal-box">
             <div className="place-review-modal-head">
               <h4 id="review-modal-title" className="place-review-modal-title">
                 {userReview ? "Edit Review Aksesibilitas" : `Review ${placeName}`}
@@ -436,6 +450,7 @@ export function PlaceReviewsView({
                 className="text-button"
                 onClick={() => setIsModalOpen(false)}
                 disabled={isPending}
+                aria-label="Tutup form ulasan"
               >
                 <X size={18} aria-hidden="true" />
               </button>
@@ -573,8 +588,8 @@ export function PlaceReviewsView({
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </section>
   );
 }
