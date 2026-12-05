@@ -24,7 +24,6 @@ import { ActionForm } from "../_components/action-form";
 import { addSavedPlace } from "../lokasi-tersimpan/place-actions";
 import { PlaceReviewsView } from "./place-reviews-view";
 import { PreferencesPanel } from "./preferences-panel";
-import { PlaceReviewsView } from "./place-reviews-view";
 
 type PublicPlace = {
   id: string;
