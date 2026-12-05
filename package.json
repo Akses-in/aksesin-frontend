@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test lib/*.test.mts"
+    "test": "node --test lib/profile.test.mts lib/card-review.test.mts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
