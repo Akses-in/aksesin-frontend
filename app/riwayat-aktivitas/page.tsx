@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { readMyPlaceNoteActivities } from "@/lib/my-place-notes";
 import { placeReviewActivity } from "@/lib/place-reviews";
 import { readSavedPlaces, savedPlaceActivity } from "@/lib/saved-places";
 import { accountName, verifiedAccount } from "@/lib/supabase";
@@ -16,12 +17,14 @@ function missingTable(code?: string) {
 
 async function UserActivities() {
   const { supabase, user } = await verifiedAccount();
+  const { data: { session } } = await supabase.auth.getSession();
 
   const [
     { data: commentRows, error: commentError },
     { data: contributionRows, error: contributionError },
     { data: reviewRows, error: reviewError },
     { places: savedPlaces, error: savedError },
+    notes,
   ] = await Promise.all([
     supabase
       .from("community_comments")
@@ -42,6 +45,8 @@ async function UserActivities() {
       .order("created_at", { ascending: false })
       .limit(30),
     readSavedPlaces(supabase, user.id),
+    // Catatan pengalaman (PBI-11) dibaca lewat backend karena tabelnya tidak dibuka untuk Supabase client.
+    readMyPlaceNoteActivities(session?.access_token ?? null),
   ]);
 
   const loadFailed = Boolean(
@@ -144,6 +149,7 @@ async function UserActivities() {
       ...reviewItems,
       ...commentItems,
       ...contributionItems,
+      ...notes.items,
       ...savedPlaces.map(savedPlaceActivity),
     ].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
@@ -191,7 +197,10 @@ async function UserActivities() {
               <RetryButton />
             </div>
           ) : (
-            <ActivityFeed items={activities} savedPlaces={savedPlaces} />
+            <>
+              {notes.error && <p className="notice" role="status">Catatan pengalaman belum bisa dimuat.</p>}
+              <ActivityFeed items={activities} savedPlaces={savedPlaces} />
+            </>
           )}
         </div>
       </main>

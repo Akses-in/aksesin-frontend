@@ -55,6 +55,18 @@ export type PlacePhoto = {
 
 export type PhotoPage = { items: PlacePhoto[]; nextCursor: string | null };
 
+export type MyPlaceNote = {
+  id: string;
+  placeId: string;
+  placeName: string;
+  placeCategory: string;
+  placeAddress: string;
+  facility: NoteFacility;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export const noteMinLength = 10;
 export const noteMaxLength = 1000;
 export const photoPageSize = 12;
@@ -201,4 +213,18 @@ export function backendErrorMessage(body: BackendErrorBody, fallback: string) {
   if (typeof detail === "string" && detail) return detail;
   const message = body?.error?.message;
   return typeof message === "string" && message ? message : fallback;
+}
+
+// Bentuk item untuk halaman riwayat aktivitas (type "note").
+export function placeNoteActivity(note: MyPlaceNote) {
+  return {
+    id: note.id,
+    type: "note" as const,
+    title: `Menulis catatan pengalaman di ${note.placeName || "sebuah tempat"}`,
+    subtitle: [facilityLabels[note.facility], note.placeCategory, note.placeAddress].filter(Boolean).join(" · "),
+    message: note.note,
+    badge: "Catatan pengalaman",
+    badgeClass: "badge",
+    created_at: note.createdAt,
+  };
 }

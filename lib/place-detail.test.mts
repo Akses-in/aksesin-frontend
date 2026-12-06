@@ -8,6 +8,7 @@ import {
   isSafePhotoSrc,
   latestUpdateSummary,
   photoAlt,
+  placeNoteActivity,
   relativeTimeId,
   validateNoteInput,
   type PlaceNote,
@@ -99,4 +100,25 @@ test("backendErrorMessage: memakai pesan detail, lalu pesan umum, lalu cadangan"
   assert.equal(backendErrorMessage({ error: { message: "Input tidak valid.", details: [{ message: "Catatan minimal 10 karakter." }] } }, "x"), "Catatan minimal 10 karakter.");
   assert.equal(backendErrorMessage({ error: { message: "Tempat tidak ditemukan." } }, "x"), "Tempat tidak ditemukan.");
   assert.equal(backendErrorMessage(null, "Coba lagi."), "Coba lagi.");
+});
+
+test("placeNoteActivity: catatan milik sendiri tampil sebagai aktivitas", () => {
+  const item = placeNoteActivity({
+    id: "n1", placeId: PLACE, placeName: "Museum Nasional", placeCategory: "wisata dan budaya", placeAddress: "Jl. Medan Merdeka Barat",
+    facility: "toilet", note: "Toilet difabel ada di lantai dasar.", createdAt: "2026-12-05T02:00:00.000Z", updatedAt: "2026-12-05T02:00:00.000Z",
+  });
+  assert.deepEqual(item, {
+    id: "n1",
+    type: "note",
+    title: "Menulis catatan pengalaman di Museum Nasional",
+    subtitle: "Toilet difabel · wisata dan budaya · Jl. Medan Merdeka Barat",
+    message: "Toilet difabel ada di lantai dasar.",
+    badge: "Catatan pengalaman",
+    badgeClass: "badge",
+    created_at: "2026-12-05T02:00:00.000Z",
+  });
+  const bare = placeNoteActivity({ ...{ id: "n2", placeId: PLACE, placeName: "", placeCategory: "", placeAddress: "" },
+    facility: "other", note: "Catatan lain yang cukup panjang.", createdAt: "2026-12-05T02:00:00.000Z", updatedAt: "2026-12-05T02:00:00.000Z" });
+  assert.equal(bare.title, "Menulis catatan pengalaman di sebuah tempat");
+  assert.equal(bare.subtitle, "Lainnya");
 });
