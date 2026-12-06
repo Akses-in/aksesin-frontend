@@ -863,6 +863,10 @@ function PlaceLayer({
             . Kondisi tempat bisa berubah, pastikan kembali sebelum berkunjung.
           </p>
 
+          <Link className="place-card-link small" href={`/tempat/${selected.id}`}>
+            Lihat detail tempat
+          </Link>
+
           {link && (
             <a
               className="place-card-link small"
