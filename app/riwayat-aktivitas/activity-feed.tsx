@@ -7,7 +7,7 @@ import { SavedPlaces } from "../lokasi-tersimpan/saved-places";
 
 export type ActivityItem = {
   id: string;
-  type: "comment" | "contribution" | "saved" | "review" | "location-submission";
+  type: "comment" | "contribution" | "saved" | "review" | "location-submission" | "note";
   title: string;
   subtitle?: string;
   message: string;
@@ -28,17 +28,19 @@ export function ActivityFeed({
   savedPlaces: SavedPlace[];
   initialFilter?: "all" | "location-submission";
 }) {
-  const [filter, setFilter] = useState<"all" | "comment" | "review" | "saved" | "location-submission">(initialFilter);
+  const [filter, setFilter] = useState<"all" | "comment" | "review" | "saved" | "location-submission" | "note">(initialFilter);
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
 
   const commentCount = items.filter((i) => i.type === "comment").length;
   const reviewCount = items.filter((i) => i.type === "review" || i.type === "contribution").length;
+  const noteCount = items.filter((i) => i.type === "note").length;
 
   const filteredActivities = items.filter((item) => {
     if (filter === "location-submission") return item.type === "location-submission";
     if (filter === "comment") return item.type === "comment";
     if (filter === "review") return item.type === "review" || item.type === "contribution";
     if (filter === "saved") return item.type === "saved";
+    if (filter === "note") return item.type === "note";
     return true;
   });
 
@@ -92,6 +94,16 @@ export function ActivityFeed({
 
         <button
           type="button"
+          className={`activity-stat-card ${filter === "note" ? "active" : ""}`}
+          onClick={() => setFilter("note")}
+          aria-pressed={filter === "note"}
+        >
+          <span className="activity-stat-val">{noteCount}</span>
+          <span className="activity-stat-label">Catatan Pengalaman</span>
+        </button>
+
+        <button
+          type="button"
           className={`activity-stat-card ${filter === "saved" ? "active" : ""}`}
           onClick={() => setFilter("saved")}
           aria-pressed={filter === "saved"}
@@ -126,6 +138,7 @@ export function ActivityFeed({
               {filter === "review" && "Review Lokasi Saya"}
               {filter === "saved" && "Lokasi Tersimpan"}
               {filter === "comment" && "Komentar Postingan"}
+              {filter === "note" && "Catatan Pengalaman Saya"}
             </h2>
           </div>
 
@@ -139,6 +152,7 @@ export function ActivityFeed({
                   {filter === "location-submission" && "Belum ada kontribusi lokasi."}
                   {filter === "review" && "Belum ada review lokasi. Kunjungi tempat di peta untuk memberikan ulasan aksesibilitas."}
                   {filter === "comment" && "Belum ada komentar."}
+                  {filter === "note" && "Belum ada catatan pengalaman. Buka detail tempat dari peta untuk menulis catatan."}
                 </p>
               </div>
             ) : (

@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { Loader2, Star, Trash2, Edit3, Image as ImageIcon, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { Loader2, Star, Edit3, X } from "lucide-react";
 import { formatDateId } from "@/lib/digital-card";
 import {
   aspectKeys,
   aspectLabels,
-  type AspectKey,
   type AspectRatings,
   type PlaceReview,
   type ReviewSummary,
@@ -81,6 +80,7 @@ export function PlaceReviewsView({
   const [currentUserId, setCurrentUserId] = useState<string | undefined>();
   const [sort, setSort] = useState<"newest" | "highest" | "lowest">("newest");
   const [isLoading, setIsLoading] = useState(true);
+  const [reviewVersion, setReviewVersion] = useState(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const reviewDialogRef = useRef<HTMLDialogElement>(null);
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
@@ -101,23 +101,28 @@ export function PlaceReviewsView({
     return () => dialog.close();
   }, [isModalOpen]);
 
-  const loadData = useCallback(async (currentSort = sort) => {
-    setIsLoading(true);
-    try {
-      const res = await fetchPlaceReviews(placeId, currentSort);
-      setReviews(res.items);
-      setSummary(res.summary);
-      setCurrentUserId(res.currentUserId);
-    } catch {
-      // fallback
-    } finally {
-      setIsLoading(false);
-    }
-  }, [placeId, sort]);
-
   useEffect(() => {
-    loadData(sort);
-  }, [loadData, sort]);
+    let active = true;
+    fetchPlaceReviews(placeId, sort)
+      .then((result) => {
+        if (!active) return;
+        setReviews(result.items);
+        setSummary(result.summary);
+        setCurrentUserId(result.currentUserId);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [placeId, sort, reviewVersion]);
+
+  function refreshReviews() {
+    setIsLoading(true);
+    setReviewVersion((version) => version + 1);
+  }
 
   const userReview = reviews.find((r) => r.userId === currentUserId);
 
@@ -214,16 +219,16 @@ export function PlaceReviewsView({
       }
 
       setIsModalOpen(false);
-      loadData(sort);
+      refreshReviews();
     });
   }
 
   function handleDeleteReview(reviewId: string) {
     if (!confirm("Apakah Anda yakin ingin menghapus review ini?")) return;
     startTransition(async () => {
-      const res = await deletePlaceReview(reviewId, placeId);
+      const res = await deletePlaceReview(reviewId);
       if (res.success) {
-        loadData(sort);
+        refreshReviews();
       }
     });
   }
@@ -320,7 +325,10 @@ export function PlaceReviewsView({
           <select
             className="place-reviews-sort-select"
             value={sort}
-            onChange={(e) => setSort(e.target.value as "newest" | "highest" | "lowest")}
+            onChange={(event) => {
+              setIsLoading(true);
+              setSort(event.target.value as typeof sort);
+            }}
             aria-label="Urutkan review"
           >
             <option value="newest">Terbaru</option>

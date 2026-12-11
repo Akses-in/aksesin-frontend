@@ -110,7 +110,6 @@ export async function submitPlaceReview(
 
 export async function deletePlaceReview(
   reviewId: string,
-  placeId: string,
 ): Promise<{ success: boolean; error?: string }> {
   if (!isUuid(reviewId)) {
     return { success: false, error: "ID review tidak valid." };

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { readMyPlaceNoteActivities } from "@/lib/my-place-notes";
 import { contributionStatuses, type ContributionSummary } from "@/lib/place-contributions";
 import { placeReviewActivity } from "@/lib/place-reviews";
 import { readSavedPlaces, savedPlaceActivity } from "@/lib/saved-places";
@@ -18,6 +19,7 @@ function missingTable(code?: string) {
 async function UserActivities({ searchParams }: Pick<PageProps<"/riwayat-aktivitas">, "searchParams">) {
   const query = await searchParams;
   const { supabase, user } = await verifiedAccount();
+  const { data: { session } } = await supabase.auth.getSession();
 
   const [
     { data: commentRows, error: commentError },
@@ -25,6 +27,7 @@ async function UserActivities({ searchParams }: Pick<PageProps<"/riwayat-aktivit
     { data: reviewRows, error: reviewError },
     { places: savedPlaces, error: savedError },
     { data: submissions, error: submissionsError },
+    notes,
   ] = await Promise.all([
     supabase
       .from("community_comments")
@@ -51,6 +54,8 @@ async function UserActivities({ searchParams }: Pick<PageProps<"/riwayat-aktivit
       .order("submitted_at", { ascending: false })
       .limit(30)
       .returns<ContributionSummary[]>(),
+    // Catatan pengalaman (PBI-11) dibaca lewat backend karena tabelnya tidak dibuka untuk Supabase client.
+    readMyPlaceNoteActivities(session?.access_token ?? null),
   ]);
 
   const loadFailed = Boolean(
@@ -166,6 +171,7 @@ async function UserActivities({ searchParams }: Pick<PageProps<"/riwayat-aktivit
       ...reviewItems,
       ...commentItems,
       ...contributionItems,
+      ...notes.items,
       ...savedPlaces.map(savedPlaceActivity),
     ].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
@@ -216,6 +222,7 @@ async function UserActivities({ searchParams }: Pick<PageProps<"/riwayat-aktivit
             <>
               {query.terkirim === "1" && <p className="notice" role="status">Kontribusi terkirim dan menunggu peninjauan admin.</p>}
               {submissionsError && <p className="error" role="alert">Status kontribusi lokasi belum dapat dimuat.</p>}
+              {notes.error && <p className="notice" role="status">Catatan pengalaman belum bisa dimuat.</p>}
               <ActivityFeed items={activities} savedPlaces={savedPlaces}
                 initialFilter={query.aktivitas === "kontribusi" ? "location-submission" : "all"} />
             </>
