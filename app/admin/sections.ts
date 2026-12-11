@@ -7,6 +7,12 @@ export const adminSections = [
     next: "Daftar lokasi dan keputusan validasi akan tersedia setelah data peta terhubung.",
   },
   {
+    slug: "kontribusi",
+    title: "Kontribusi lokasi",
+    description: "Tinjau pengajuan lokasi dari pengguna sebelum diterbitkan ke peta.",
+    next: "Daftar kontribusi akan tersedia setelah backend terhubung.",
+  },
+  {
     slug: "impor-osm",
     title: "Impor OSM",
     heading: "Impor data OpenStreetMap",

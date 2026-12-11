@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { contributionStatuses, type ContributionSummary } from "@/lib/place-contributions";
 import { placeReviewActivity } from "@/lib/place-reviews";
 import { readSavedPlaces, savedPlaceActivity } from "@/lib/saved-places";
 import { accountName, verifiedAccount } from "@/lib/supabase";
@@ -14,7 +15,8 @@ function missingTable(code?: string) {
   return code === "PGRST205" || code === "42P01";
 }
 
-async function UserActivities() {
+async function UserActivities({ searchParams }: Pick<PageProps<"/riwayat-aktivitas">, "searchParams">) {
+  const query = await searchParams;
   const { supabase, user } = await verifiedAccount();
 
   const [
@@ -22,6 +24,7 @@ async function UserActivities() {
     { data: contributionRows, error: contributionError },
     { data: reviewRows, error: reviewError },
     { places: savedPlaces, error: savedError },
+    { data: submissions, error: submissionsError },
   ] = await Promise.all([
     supabase
       .from("community_comments")
@@ -42,6 +45,12 @@ async function UserActivities() {
       .order("created_at", { ascending: false })
       .limit(30),
     readSavedPlaces(supabase, user.id),
+    supabase.from("place_contributions")
+      .select("id, name, category, address, notes, status, submitted_at, rejection_reason")
+      .eq("user_id", user.id)
+      .order("submitted_at", { ascending: false })
+      .limit(30)
+      .returns<ContributionSummary[]>(),
   ]);
 
   const loadFailed = Boolean(
@@ -140,7 +149,20 @@ async function UserActivities() {
       return placeReviewActivity(r, place);
     });
 
+    const submissionItems: ActivityItem[] = (submissions ?? []).map((item) => ({
+      id: item.id,
+      type: "location-submission",
+      title: item.name,
+      subtitle: `${item.category} · ${item.address}`,
+      message: item.notes,
+      detail: item.rejection_reason ? `Alasan penolakan: ${item.rejection_reason}` : undefined,
+      badge: contributionStatuses[item.status].label,
+      badgeClass: contributionStatuses[item.status].badge,
+      created_at: item.submitted_at,
+    }));
+
     activities = [
+      ...submissionItems,
       ...reviewItems,
       ...commentItems,
       ...contributionItems,
@@ -191,7 +213,12 @@ async function UserActivities() {
               <RetryButton />
             </div>
           ) : (
-            <ActivityFeed items={activities} savedPlaces={savedPlaces} />
+            <>
+              {query.terkirim === "1" && <p className="notice" role="status">Kontribusi terkirim dan menunggu peninjauan admin.</p>}
+              {submissionsError && <p className="error" role="alert">Status kontribusi lokasi belum dapat dimuat.</p>}
+              <ActivityFeed items={activities} savedPlaces={savedPlaces}
+                initialFilter={query.aktivitas === "kontribusi" ? "location-submission" : "all"} />
+            </>
           )}
         </div>
       </main>
@@ -199,10 +226,10 @@ async function UserActivities() {
   );
 }
 
-export default function ActivitiesPage() {
+export default function ActivitiesPage({ searchParams }: PageProps<"/riwayat-aktivitas">) {
   return (
     <Suspense fallback={<p className="loading" role="status">Memuat riwayat aktivitas…</p>}>
-      <UserActivities />
+      <UserActivities searchParams={searchParams} />
     </Suspense>
   );
 }

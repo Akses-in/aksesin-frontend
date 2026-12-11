@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import type { PlacePreferences } from "@/lib/preferences";
 import { accountName, verifiedAccount } from "@/lib/supabase";
@@ -22,6 +23,9 @@ async function Home() {
         <AccessibilityMap center={[106.8224, -6.194]} zoom={16} label="Peta interaktif, tampilan awal Jakarta"
           savedPlaceIds={savedPlaceIds} preferences={preferences.data ?? { needs: [], place_categories: [] }}
           preferencesUnavailable={Boolean(preferences.error)} />
+        <Link className="button primary map-contribution-button" href="/kontribusi">
+          <span aria-hidden="true">+</span> Tambah kontribusi
+        </Link>
       </main>
     </Site>
   );

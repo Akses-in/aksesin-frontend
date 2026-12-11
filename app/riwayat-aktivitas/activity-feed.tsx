@@ -7,10 +7,11 @@ import { SavedPlaces } from "../lokasi-tersimpan/saved-places";
 
 export type ActivityItem = {
   id: string;
-  type: "comment" | "contribution" | "saved" | "review";
+  type: "comment" | "contribution" | "saved" | "review" | "location-submission";
   title: string;
   subtitle?: string;
   message: string;
+  detail?: string;
   badge: string;
   badgeClass: string;
   created_at: string;
@@ -21,17 +22,20 @@ export type ActivityItem = {
 export function ActivityFeed({
   items,
   savedPlaces,
+  initialFilter = "all",
 }: {
   items: ActivityItem[];
   savedPlaces: SavedPlace[];
+  initialFilter?: "all" | "location-submission";
 }) {
-  const [filter, setFilter] = useState<"all" | "comment" | "review" | "saved">("all");
+  const [filter, setFilter] = useState<"all" | "comment" | "review" | "saved" | "location-submission">(initialFilter);
   const [activePhoto, setActivePhoto] = useState<string | null>(null);
 
   const commentCount = items.filter((i) => i.type === "comment").length;
   const reviewCount = items.filter((i) => i.type === "review" || i.type === "contribution").length;
 
   const filteredActivities = items.filter((item) => {
+    if (filter === "location-submission") return item.type === "location-submission";
     if (filter === "comment") return item.type === "comment";
     if (filter === "review") return item.type === "review" || item.type === "contribution";
     if (filter === "saved") return item.type === "saved";
@@ -105,6 +109,11 @@ export function ActivityFeed({
           <span className="activity-stat-val">{commentCount}</span>
           <span className="activity-stat-label">Komentar Postingan</span>
         </button>
+        <button type="button" className={`activity-stat-card ${filter === "location-submission" ? "active" : ""}`}
+          onClick={() => setFilter("location-submission")} aria-pressed={filter === "location-submission"}>
+          <span className="activity-stat-val">{items.filter((item) => item.type === "location-submission").length}</span>
+          <span className="activity-stat-label">Kontribusi Lokasi</span>
+        </button>
       </section>
 
       {/* Konten Riwayat Berdasarkan Filter */}
@@ -113,6 +122,7 @@ export function ActivityFeed({
           <div className="profile-block-head">
             <h2 className="profile-block-title">
               {filter === "all" && "Semua Aktivitas Saya"}
+              {filter === "location-submission" && "Status Kontribusi Lokasi"}
               {filter === "review" && "Review Lokasi Saya"}
               {filter === "saved" && "Lokasi Tersimpan"}
               {filter === "comment" && "Komentar Postingan"}
@@ -126,6 +136,7 @@ export function ActivityFeed({
               <div className="empty-activity-card" role="status">
                 <p className="empty-activity-title">
                   {filter === "all" && "Belum ada aktivitas."}
+                  {filter === "location-submission" && "Belum ada kontribusi lokasi."}
                   {filter === "review" && "Belum ada review lokasi. Kunjungi tempat di peta untuk memberikan ulasan aksesibilitas."}
                   {filter === "comment" && "Belum ada komentar."}
                 </p>
@@ -141,6 +152,7 @@ export function ActivityFeed({
                     <p className="activity-title">{item.title}</p>
                     {item.subtitle && <p className="place-meta">{item.subtitle}</p>}
                     {item.message && <p className="activity-message">{item.message}</p>}
+                    {item.detail && <p className="activity-message">{item.detail}</p>}
 
                     {/* Foto-foto pendukung jika ada */}
                     {item.photos && item.photos.length > 0 && (
