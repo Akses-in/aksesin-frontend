@@ -7,7 +7,7 @@ import type {
 } from "maplibre-gl";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Search, X } from "lucide-react";
+import { Clock, Loader2, LocateFixed, Search, Trash2, X } from "lucide-react";
 import { Map } from "@/components/ui/map";
 import {
   accessibilityAttributeKeys,
@@ -18,25 +18,46 @@ import {
   type AccessibilityAttributes,
   type AccessibilityStatus,
 } from "@/lib/accessibility";
+import {
+  EMPTY_SEARCH_CRITERIA,
+  availableFacilityLabels,
+  buildPlaceSearchParams,
+  categoryDisplayLabel,
+  criteriaSignature,
+  featureDisplayLabel,
+  formatDistanceMeters,
+  hasActiveSearchCriteria,
+  searchSortOptions,
+  summarizeCriteriaLabels,
+  type PlaceSearchResponseData,
+  type PublicSearchPlace,
+  type SavedSearchFilter,
+  type SearchCriteria,
+  type SearchFeature,
+  type SearchHistoryEntry,
+  type SearchSortOption,
+} from "@/lib/place-search";
 import { matchPlace, type PlacePreferences } from "@/lib/preferences";
 import "./place-layer.css";
 import { ActionForm } from "../_components/action-form";
 import { addSavedPlace } from "../lokasi-tersimpan/place-actions";
 import { PlaceReviewsView } from "./place-reviews-view";
 import { PreferencesPanel } from "./preferences-panel";
+import { SearchFilterPanel } from "./search-filter-panel";
 
 type PublicPlace = {
   id: string;
   name: string;
   category: string;
   address: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   accessibilityStatus: AccessibilityStatus;
   accessibilityAttributes: AccessibilityAttributes;
   dataSource: "manual" | "osm";
   osmType: string | null;
   osmId: number | null;
+  distanceMeters?: number | null;
 };
 
 const SOURCE_ID = "aksesin-places";
@@ -81,6 +102,17 @@ function statusIcon({
   return context.getImageData(0, 0, size, size);
 }
 
+function hasValidCoordinates<T extends Pick<PublicPlace, "latitude" | "longitude">>(
+  place: T,
+): place is T & { latitude: number; longitude: number } {
+  return (
+    typeof place.latitude === "number" &&
+    Number.isFinite(place.latitude) &&
+    typeof place.longitude === "number" &&
+    Number.isFinite(place.longitude)
+  );
+}
+
 type PlaceLayerProps = {
   savedPlaceIds: string[];
   preferences: PlacePreferences;
@@ -99,26 +131,56 @@ function PlaceLayer({
   const [selected, setSelected] = useState<PublicPlace | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Search states
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<PublicPlace[]>([]);
+  // PBI-07 & PBI-08: Search, combination filters, sorting, geolocation, favorites & history
+  const [criteria, setCriteria] = useState<SearchCriteria>(EMPTY_SEARCH_CRITERIA);
+  const [searchResults, setSearchResults] = useState<PublicSearchPlace[]>([]);
+  const [searchTotal, setSearchTotal] = useState(0);
+  const [distanceFallback, setDistanceFallback] = useState(false);
+  const [searchNotice, setSearchNotice] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [dropdownMode, setDropdownMode] = useState<"results" | "history">("results");
   const [hasSearched, setHasSearched] = useState(false);
-  const [searchError, setSearchError] = useState(false);
+  const [searchError, setSearchError] = useState("");
   const [searchAttempt, setSearchAttempt] = useState(0);
   const [sortByMatch, setSortByMatch] = useState(false);
 
+  // Geolocation (hanya diminta atas aksi pengguna - PRD §10)
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [isLocating, setIsLocating] = useState(false);
+  const [locationNotice, setLocationNotice] = useState("");
+
+  // Saved filters (PBI-07)
+  const [savedFilters, setSavedFilters] = useState<SavedSearchFilter[]>([]);
+  const [savedFiltersState, setSavedFiltersState] = useState<"loading" | "ready" | "error">("loading");
+  const [savedFiltersError, setSavedFiltersError] = useState("");
+  const [filtersReloadKey, setFiltersReloadKey] = useState(0);
+
+  // Search history (PBI-08)
+  const [searchHistory, setSearchHistory] = useState<SearchHistoryEntry[]>([]);
+  const [historyState, setHistoryState] = useState<"loading" | "ready" | "error">("loading");
+  const [historyError, setHistoryError] = useState("");
+  const [historyReloadKey, setHistoryReloadKey] = useState(0);
+
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const viewportPlacesRef = useRef<PublicPlace[]>([]);
   const loadedPlacesRef = useRef<PublicPlace[]>([]);
   const selectedRef = useRef<PublicPlace | null>(null);
+  const filterModeActiveRef = useRef(false);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastRecordedHistorySigRef = useRef<string>("");
+
+  const isFilterMode = hasActiveSearchCriteria(criteria);
 
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
+
+  useEffect(() => {
+    filterModeActiveRef.current = isFilterMode;
+  }, [isFilterMode]);
 
   // Sinkronisasi data GeoJSON source pada peta
   const updateMapSource = useCallback(
@@ -126,7 +188,7 @@ function PlaceLayer({
       const source = map?.getSource(SOURCE_ID) as GeoJSONSource | undefined;
       source?.setData({
         type: "FeatureCollection",
-        features: items.map((place) => ({
+        features: items.filter(hasValidCoordinates).map((place) => ({
           type: "Feature",
           geometry: {
             type: "Point",
@@ -138,6 +200,70 @@ function PlaceLayer({
     },
     [map],
   );
+
+  // Muat filter favorit milik pengguna (PBI-07)
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    fetch("/api/me/search-filters", { signal: controller.signal })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as {
+          data?: { items?: SavedSearchFilter[] };
+          error?: { message?: string };
+        } | null;
+        if (!response.ok || !Array.isArray(body?.data?.items)) {
+          throw new Error(body?.error?.message ?? "Filter favorit belum bisa dimuat.");
+        }
+        if (!active) return;
+        setSavedFilters(body.data.items);
+        setSavedFiltersState("ready");
+      })
+      .catch((error: unknown) => {
+        if (!active || (error as Error)?.name === "AbortError") return;
+        setSavedFiltersError(
+          error instanceof Error ? error.message : "Filter favorit belum bisa dimuat.",
+        );
+        setSavedFiltersState("error");
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [filtersReloadKey]);
+
+  // Muat riwayat pencarian terakhir milik pengguna (PBI-08)
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    fetch("/api/me/search-history?limit=10", { signal: controller.signal })
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as {
+          data?: { items?: SearchHistoryEntry[] };
+          error?: { message?: string };
+        } | null;
+        if (!response.ok || !Array.isArray(body?.data?.items)) {
+          throw new Error(body?.error?.message ?? "Riwayat pencarian belum bisa dimuat.");
+        }
+        if (!active) return;
+        setSearchHistory(body.data.items);
+        setHistoryState("ready");
+      })
+      .catch((error: unknown) => {
+        if (!active || (error as Error)?.name === "AbortError") return;
+        setHistoryError(
+          error instanceof Error ? error.message : "Riwayat pencarian belum bisa dimuat.",
+        );
+        setHistoryState("error");
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [historyReloadKey]);
 
   useEffect(() => {
     if (!map) return;
@@ -209,10 +335,14 @@ function PlaceLayer({
           loaded = [curSelected, ...loaded];
         }
 
-        loadedPlacesRef.current = loaded;
-        updateMapSource(loaded);
-        setPlaces(loaded);
-        setTruncated(Boolean(body.data.truncated));
+        viewportPlacesRef.current = loaded;
+        // Saat mode filter aktif, pertahankan marker hasil filter agar peta & list tetap sinkron.
+        if (!filterModeActiveRef.current) {
+          loadedPlacesRef.current = loaded;
+          updateMapSource(loaded);
+          setPlaces(loaded);
+          setTruncated(Boolean(body.data.truncated));
+        }
         setState("ready");
       } catch (error) {
         if ((error as Error).name !== "AbortError") setState("error");
@@ -221,7 +351,7 @@ function PlaceLayer({
 
     function scheduleLoad() {
       clearTimeout(timer);
-      setState("loading");
+      if (!filterModeActiveRef.current) setState("loading");
       timer = setTimeout(load, 300);
     }
 
@@ -292,42 +422,133 @@ function PlaceLayer({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  function handleSearchChange(value: string) {
-    setSearchQuery(value);
-    setIsDropdownOpen(true);
-    setSearchResults([]);
-    setSearchError(false);
-    setHasSearched(false);
-    setIsSearching(Boolean(value.trim()));
-  }
+  const requestUserLocation = useCallback(() => {
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setLocationNotice(
+        "Perangkat atau browser belum mendukung geolokasi. Hasil diurutkan berdasarkan status aksesibilitas.",
+      );
+      return;
+    }
+    setIsLocating(true);
+    setLocationNotice("");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setIsLocating(false);
+        setLocationNotice("");
+        setUserLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        });
+      },
+      () => {
+        setIsLocating(false);
+        setLocationNotice(
+          "Izin lokasi tidak tersedia. Hasil diurutkan berdasarkan status aksesibilitas.",
+        );
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 },
+    );
+  }, []);
 
+  const recordSearchHistory = useCallback(
+    (entryCriteria: SearchCriteria, resultCount: number) => {
+      const sig = `${criteriaSignature(entryCriteria)}:${resultCount}`;
+      if (lastRecordedHistorySigRef.current === sig) return;
+      lastRecordedHistorySigRef.current = sig;
+
+      void fetch("/api/me/search-history", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query: entryCriteria.query.trim(),
+          category: entryCriteria.category,
+          features: entryCriteria.features,
+          status: entryCriteria.status,
+          sortBy: entryCriteria.sortBy,
+          resultCount,
+        }),
+      })
+        .then(async (response) => {
+          const body = (await response.json().catch(() => null)) as {
+            data?: SearchHistoryEntry;
+          } | null;
+          if (!response.ok || !body?.data) return;
+          const saved = body.data;
+          setSearchHistory((prev) => [
+            saved,
+            ...prev.filter((item) => item.id !== saved.id),
+          ].slice(0, 10));
+          setHistoryState("ready");
+        })
+        .catch(() => {
+          // Kegagalan simpan riwayat tidak mengganggu hasil pencarian utama.
+        });
+    },
+    [],
+  );
+
+  // Eksekusi pencarian & filter kombinasi (PBI-07 & PBI-08)
   useEffect(() => {
-    const trimmed = searchQuery.trim();
-    if (!trimmed) return;
+    if (!hasActiveSearchCriteria(criteria)) {
+      // Kembalikan marker peta ke data area viewport saat semua filter di-reset
+      const restored = viewportPlacesRef.current;
+      loadedPlacesRef.current = restored;
+      updateMapSource(restored);
+      return;
+    }
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       setIsSearching(true);
       setHasSearched(true);
+      setSearchError("");
       try {
-        const response = await fetch(
-          `/api/places/search?q=${encodeURIComponent(trimmed)}&limit=15`,
-          {
-            signal: controller.signal,
-          },
+        const params = buildPlaceSearchParams(criteria, userLocation, 25);
+        const response = await fetch(`/api/places/search?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        const body = (await response.json().catch(() => null)) as {
+          data?: PlaceSearchResponseData;
+          error?: { message?: string };
+        } | null;
+        if (!response.ok || !Array.isArray(body?.data?.items)) {
+          throw new Error(
+            body?.error?.message ?? "Hasil pencarian belum bisa dimuat.",
+          );
+        }
+        if (controller.signal.aborted) return;
+
+        const items = body.data.items;
+        setSearchResults(items);
+        setSearchTotal(body.data.total ?? items.length);
+        setDistanceFallback(Boolean(body.data.distanceFallback));
+        setSearchNotice(body.data.notice ?? null);
+        setSearchError("");
+
+        // Sinkronisasi marker peta dengan daftar hasil pencarian (FR-04)
+        const mapped: PublicPlace[] = [...items];
+        const curSelected = selectedRef.current;
+        if (curSelected && !mapped.some((item) => item.id === curSelected.id)) {
+          mapped.push(curSelected);
+        }
+        loadedPlacesRef.current = mapped;
+        setPlaces(items);
+        setTruncated((body.data.total ?? items.length) > items.length);
+        updateMapSource(mapped);
+
+        // Simpan riwayat pencarian otomatis (PBI-08)
+        recordSearchHistory(criteria, body.data.total ?? items.length);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setSearchResults([]);
+        setSearchTotal(0);
+        setDistanceFallback(false);
+        setSearchNotice(null);
+        setSearchError(
+          error instanceof Error
+            ? error.message
+            : "Hasil pencarian belum bisa dimuat.",
         );
-        const body = await response.json();
-        if (!response.ok || !Array.isArray(body?.data?.items))
-          throw new Error("Hasil pencarian tidak tersedia");
-        if (!controller.signal.aborted) {
-          setSearchResults(body.data.items as PublicPlace[]);
-          setSearchError(false);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setSearchResults([]);
-          setSearchError(true);
-        }
       } finally {
         if (!controller.signal.aborted) setIsSearching(false);
       }
@@ -337,14 +558,121 @@ function PlaceLayer({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [searchQuery, searchAttempt]);
+  }, [criteria, userLocation, searchAttempt, updateMapSource, recordSearchHistory]);
+
+  function clearSearchResultsState() {
+    setSearchResults([]);
+    setSearchTotal(0);
+    setDistanceFallback(false);
+    setSearchNotice(null);
+    setSearchError("");
+    setHasSearched(false);
+    setIsSearching(false);
+    const restored = viewportPlacesRef.current;
+    loadedPlacesRef.current = restored;
+    setPlaces(restored);
+    updateMapSource(restored);
+  }
+
+  function applyNextCriteria(next: SearchCriteria) {
+    setCriteria(next);
+    if (!hasActiveSearchCriteria(next)) {
+      clearSearchResultsState();
+    }
+  }
+
+  function handleSearchChange(value: string) {
+    const next: SearchCriteria = { ...criteria, query: value };
+    applyNextCriteria(next);
+    setIsDropdownOpen(true);
+    setDropdownMode(hasActiveSearchCriteria(next) ? "results" : "history");
+    setSearchError("");
+  }
+
+  function handleApplyCriteria(next: SearchCriteria) {
+    applyNextCriteria(next);
+    setSortByMatch(false);
+    if (next.sortBy === "distance" && !userLocation) {
+      requestUserLocation();
+    }
+    if (hasActiveSearchCriteria(next)) {
+      setDropdownMode("results");
+      setIsDropdownOpen(true);
+    } else {
+      setIsDropdownOpen(false);
+    }
+  }
+
+  function handleResetAll() {
+    setCriteria(EMPTY_SEARCH_CRITERIA);
+    clearSearchResultsState();
+    setSortByMatch(false);
+    setLocationNotice("");
+    setIsDropdownOpen(false);
+    lastRecordedHistorySigRef.current = "";
+    searchInputRef.current?.focus();
+  }
+
+  function handleSortChange(value: string) {
+    if (value === "match") {
+      setSortByMatch(true);
+      return;
+    }
+    setSortByMatch(false);
+    const nextSort = value as SearchSortOption;
+    setCriteria((prev) => ({ ...prev, sortBy: nextSort }));
+    if (nextSort === "distance" && !userLocation) {
+      requestUserLocation();
+    }
+  }
+
+  function handleRemoveFeatureChip(feature: SearchFeature) {
+    applyNextCriteria({
+      ...criteria,
+      features: criteria.features.filter((item) => item !== feature),
+    });
+  }
+
+  function handleApplyHistory(entry: SearchHistoryEntry) {
+    const next: SearchCriteria = {
+      query: entry.query,
+      category: entry.category,
+      features: [...entry.features],
+      status: entry.status,
+      sortBy: entry.sortBy,
+    };
+    handleApplyCriteria(next);
+  }
+
+  async function handleDeleteHistoryItem(id: string) {
+    try {
+      const response = await fetch(`/api/me/search-history/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) return;
+      setSearchHistory((prev) => prev.filter((item) => item.id !== id));
+    } catch {
+      // Abaikan kegagalan jaringan sementara
+    }
+  }
+
+  async function handleClearAllHistory() {
+    try {
+      const response = await fetch("/api/me/search-history", {
+        method: "DELETE",
+      });
+      if (!response.ok) return;
+      setSearchHistory([]);
+      lastRecordedHistorySigRef.current = "";
+    } catch {
+      // Abaikan kegagalan jaringan sementara
+    }
+  }
 
   function handleSelectPlace(place: PublicPlace) {
     returnFocusRef.current = searchInputRef.current;
-    setSearchQuery(place.name);
     setIsDropdownOpen(false);
 
-    // Pastikan tempat masuk ke data GeoJSON agar markernya langsung muncul seketika
     if (!loadedPlacesRef.current.some((item) => item.id === place.id)) {
       const merged = [place, ...loadedPlacesRef.current];
       loadedPlacesRef.current = merged;
@@ -354,32 +682,25 @@ function PlaceLayer({
 
     setSelected(place);
 
-    // Animasi kamera peta ke lokasi tempat dan perbesar zoom
-    map?.flyTo({
-      center: [place.longitude, place.latitude],
-      zoom: Math.max(map.getZoom(), 16),
-      duration: 800,
-    });
-  }
-
-  function handleClearSearch() {
-    setSearchQuery("");
-    setSearchResults([]);
-    setIsDropdownOpen(false);
-    setHasSearched(false);
-    setSearchError(false);
-    setIsSearching(false);
-    searchInputRef.current?.focus();
+    if (hasValidCoordinates(place)) {
+      map?.flyTo({
+        center: [place.longitude, place.latitude],
+        zoom: Math.max(map.getZoom(), 16),
+        duration: 800,
+      });
+    }
   }
 
   function openFromList(place: PublicPlace, trigger: HTMLElement) {
     returnFocusRef.current = trigger;
     setSelected(place);
-    map?.easeTo({
-      center: [place.longitude, place.latitude],
-      zoom: Math.max(map.getZoom(), 16),
-      duration: 600,
-    });
+    if (hasValidCoordinates(place)) {
+      map?.easeTo({
+        center: [place.longitude, place.latitude],
+        zoom: Math.max(map.getZoom(), 16),
+        duration: 600,
+      });
+    }
   }
 
   function closeCard() {
@@ -388,8 +709,7 @@ function PlaceLayer({
 
   const counts = statusOrder.map((status) => ({
     status,
-    total: places.filter((place) => place.accessibilityStatus === status)
-      .length,
+    total: places.filter((place) => place.accessibilityStatus === status).length,
   }));
   const link = selected ? osmUrl(selected) : null;
   const attributes = selected
@@ -411,6 +731,10 @@ function PlaceLayer({
         Number(b.categoryMatches) - Number(a.categoryMatches),
     );
   }
+
+  const activeFallbackMessage =
+    locationNotice || (distanceFallback ? searchNotice ?? "" : "");
+  const showResultsView = isFilterMode && dropdownMode === "results";
 
   return (
     <>
@@ -434,25 +758,23 @@ function PlaceLayer({
             />
             <input
               ref={searchInputRef}
+              id="place-search-input"
               type="search"
               className="place-search-input"
-              value={searchQuery}
+              value={criteria.query}
               onChange={(e) => handleSearchChange(e.target.value)}
               onFocus={() => {
-                if (searchQuery.trim().length > 0) setIsDropdownOpen(true);
+                setDropdownMode(isFilterMode ? "results" : "history");
+                setIsDropdownOpen(true);
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && matches.length > 0 && isDropdownOpen) {
-                  handleSelectPlace(matches[0].place);
+                if (e.key === "Enter" && matches.length > 0 && showResultsView) {
+                  handleSelectPlace(matches[0]!.place);
                 }
               }}
-              placeholder="Cari tempat, alamat, atau kategori..."
+              placeholder="Cari nama tempat, kategori, atau lokasi..."
               aria-label="Cari tempat di peta"
-              aria-controls={
-                isDropdownOpen && searchQuery.trim()
-                  ? "place-search-results"
-                  : undefined
-              }
+              aria-controls={isDropdownOpen ? "place-search-results" : undefined}
             />
             {isSearching ? (
               <Loader2
@@ -460,150 +782,447 @@ function PlaceLayer({
                 className="place-search-spinner"
                 aria-label="Mencari tempat..."
               />
-            ) : searchQuery ? (
+            ) : isFilterMode ? (
               <button
                 type="button"
                 className="place-search-clear-btn"
-                onClick={handleClearSearch}
-                aria-label="Hapus kata kunci pencarian"
-                title="Hapus pencarian"
+                onClick={handleResetAll}
+                aria-label="Bersihkan pencarian dan filter"
+                title="Bersihkan pencarian dan filter"
               >
                 <X size={16} aria-hidden="true" />
               </button>
             ) : null}
+            <button
+              type="button"
+              className={`place-search-history-btn${isDropdownOpen && dropdownMode === "history" ? " active" : ""}`}
+              onClick={() => {
+                if (isDropdownOpen && dropdownMode === "history") {
+                  setIsDropdownOpen(false);
+                } else {
+                  setDropdownMode("history");
+                  setIsDropdownOpen(true);
+                }
+              }}
+              aria-label="Tampilkan riwayat pencarian"
+              title="Riwayat pencarian"
+            >
+              <Clock size={16} aria-hidden="true" />
+            </button>
           </div>
 
-          {isDropdownOpen && searchQuery.trim().length > 0 && (
+          {isDropdownOpen && (
             <div
               id="place-search-results"
               className="place-search-dropdown"
               role="region"
-              aria-label="Hasil pencarian tempat"
+              aria-label={
+                showResultsView
+                  ? "Daftar hasil pencarian tempat"
+                  : "Riwayat pencarian terakhir"
+              }
             >
-              {isSearching ? (
-                <div className="place-search-loading" role="status">
-                  <Loader2 size={18} className="place-search-spinner" />
-                  <span>Mencari lokasi di Jakarta…</span>
-                </div>
-              ) : searchError ? (
-                <div className="place-search-empty">
-                  <p className="error" role="alert">
-                    Hasil pencarian belum bisa dimuat.
-                  </p>
+              {isFilterMode && (
+                <div className="place-dropdown-mode-bar">
                   <button
                     type="button"
-                    className="text-button"
-                    onClick={() => {
-                      searchInputRef.current?.focus();
-                      setIsSearching(true);
-                      setSearchAttempt((attempt) => attempt + 1);
-                    }}
+                    className={
+                      dropdownMode === "results"
+                        ? "place-dropdown-mode-btn active"
+                        : "place-dropdown-mode-btn"
+                    }
+                    onClick={() => setDropdownMode("results")}
                   >
-                    Cari lagi
+                    Hasil pencarian ({searchTotal})
+                  </button>
+                  <button
+                    type="button"
+                    className={
+                      dropdownMode === "history"
+                        ? "place-dropdown-mode-btn active"
+                        : "place-dropdown-mode-btn"
+                    }
+                    onClick={() => setDropdownMode("history")}
+                  >
+                    Riwayat ({searchHistory.length})
                   </button>
                 </div>
-              ) : searchResults.length === 0 && hasSearched ? (
-                <div className="place-search-empty" role="status">
-                  <p className="place-search-empty-title">
-                    Tempat tidak ditemukan
-                  </p>
-                  <p className="small muted">
-                    Coba cari dengan nama tempat, jalan, atau kategori lain.
-                  </p>
-                </div>
-              ) : (
-                matches.length > 0 && (
-                  <>
-                    {hasPreferences && (
-                      <label className="place-search-sort small">
-                        Urutkan hasil
-                        <select
-                          value={sortByMatch ? "match" : "relevance"}
-                          onChange={(event) =>
-                            setSortByMatch(event.target.value === "match")
+              )}
+
+              {showResultsView ? (
+                <>
+                  {/* Active filter chips */}
+                  {(criteria.category ||
+                    criteria.features.length > 0 ||
+                    criteria.status) && (
+                    <div
+                      className="place-active-filter-bar"
+                      aria-label="Filter aktif"
+                    >
+                      {criteria.category && (
+                        <button
+                          type="button"
+                          className="place-chip place-chip-removable"
+                          onClick={() =>
+                            applyNextCriteria({ ...criteria, category: null })
                           }
                         >
-                          <option value="relevance">Relevansi pencarian</option>
+                          <span>{categoryDisplayLabel(criteria.category)}</span>
+                          <X size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                      {criteria.features.map((feature) => (
+                        <button
+                          key={feature}
+                          type="button"
+                          className="place-chip place-chip-removable"
+                          onClick={() => handleRemoveFeatureChip(feature)}
+                        >
+                          <span>{featureDisplayLabel(feature)}</span>
+                          <X size={13} aria-hidden="true" />
+                        </button>
+                      ))}
+                      {criteria.status && (
+                        <button
+                          type="button"
+                          className="place-chip place-chip-removable"
+                          onClick={() =>
+                            applyNextCriteria({ ...criteria, status: null })
+                          }
+                        >
+                          <span>
+                            {accessibilityStatusMeta[criteria.status].label}
+                          </span>
+                          <X size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="text-button small"
+                        onClick={handleResetAll}
+                      >
+                        Reset filter
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Sort & location toolbar */}
+                  <div className="place-search-controls">
+                    <label className="place-search-sort small">
+                      <span>Urutkan</span>
+                      <select
+                        aria-label="Urutkan hasil pencarian"
+                        value={sortByMatch ? "match" : criteria.sortBy}
+                        onChange={(event) => handleSortChange(event.target.value)}
+                      >
+                        {searchSortOptions.map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                        {hasPreferences && (
                           <option value="match">Kecocokan preferensi</option>
-                        </select>
-                      </label>
-                    )}
-                    <ul className="place-search-list">
-                      {matches.map(({ place, score, categoryMatches }) => (
-                        <li key={place.id}>
-                          <button
-                            type="button"
-                            className="place-search-item-btn"
-                            onClick={() => handleSelectPlace(place)}
-                          >
-                            <div className="place-search-item-info">
-                              <div className="place-search-item-header">
-                                <span className="place-search-item-name">
-                                  {place.name}
-                                </span>
-                                <span
-                                  className={`place-search-badge ${place.dataSource}`}
+                        )}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      className="place-locate-btn small"
+                      onClick={requestUserLocation}
+                      disabled={isLocating}
+                    >
+                      <LocateFixed size={15} aria-hidden="true" />
+                      <span>
+                        {isLocating
+                          ? "Mencari lokasi…"
+                          : userLocation
+                            ? "Lokasi aktif"
+                            : "Gunakan lokasi saya"}
+                      </span>
+                    </button>
+                  </div>
+
+                  {activeFallbackMessage && (
+                    <p className="place-search-notice small" role="status">
+                      {activeFallbackMessage}
+                    </p>
+                  )}
+
+                  {isSearching ? (
+                    <div className="place-search-loading" role="status">
+                      <Loader2 size={18} className="place-search-spinner" />
+                      <span>Mencari tempat sesuai filter…</span>
+                    </div>
+                  ) : searchError ? (
+                    <div className="place-search-empty">
+                      <p className="error" role="alert">
+                        {searchError}
+                      </p>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => {
+                          searchInputRef.current?.focus();
+                          setIsSearching(true);
+                          setSearchAttempt((attempt) => attempt + 1);
+                        }}
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  ) : searchResults.length === 0 && hasSearched ? (
+                    <div className="place-search-empty" role="status">
+                      <p className="place-search-empty-title">
+                        Tidak ada tempat yang cocok
+                      </p>
+                      <p className="small muted">
+                        Coba ubah kata kunci, kurangi filter fasilitas, atau atur ulang pencarian.
+                      </p>
+                      <button
+                        type="button"
+                        className="button secondary place-empty-reset-btn"
+                        onClick={handleResetAll}
+                      >
+                        Reset filter
+                      </button>
+                    </div>
+                  ) : (
+                    matches.length > 0 && (
+                      <>
+                        <p className="place-search-summary small muted" role="status">
+                          Menampilkan {matches.length} dari {searchTotal} tempat
+                        </p>
+                        <ul className="place-search-list">
+                          {matches.map(({ place, score, categoryMatches }) => {
+                            const facilityChips = availableFacilityLabels(
+                              place.accessibilityAttributes,
+                            );
+                            const distanceLabel = formatDistanceMeters(
+                              place.distanceMeters,
+                            );
+                            return (
+                              <li key={place.id} className="place-search-list-row">
+                                <button
+                                  type="button"
+                                  className="place-search-item-btn"
+                                  onClick={() => handleSelectPlace(place)}
                                 >
-                                  {place.dataSource === "manual"
-                                    ? "Manual"
-                                    : "OSM"}
-                                </span>
-                              </div>
-                              <p className="place-search-item-sub small muted">
-                                {[place.category, place.address]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </p>
-                              {(preferences.needs.length > 0 ||
-                                categoryMatches) && (
-                                <p className="place-search-match small">
-                                  {preferences.needs.length > 0 &&
-                                    (score === null ? (
-                                      <span className="muted">
-                                        Data fasilitas belum cukup
+                                  <div className="place-search-item-info">
+                                    <div className="place-search-item-header">
+                                      <span className="place-search-item-name">
+                                        {place.name}
                                       </span>
-                                    ) : (
-                                      <span className="place-match-score">
-                                        <strong>{score}%</strong> kecocokan
-                                        fasilitas
+                                      <span
+                                        className={`place-search-badge ${place.dataSource}`}
+                                      >
+                                        {place.dataSource === "manual"
+                                          ? "Manual"
+                                          : "OSM"}
+                                      </span>
+                                      {distanceLabel && (
+                                        <span className="place-distance-badge">
+                                          {distanceLabel}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="place-search-item-sub small muted">
+                                      {[
+                                        categoryDisplayLabel(place.category),
+                                        place.address,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                    </p>
+                                    {facilityChips.length > 0 && (
+                                      <div className="place-result-facilities">
+                                        {facilityChips.slice(0, 4).map((label) => (
+                                          <span
+                                            key={label}
+                                            className="place-facility-chip"
+                                          >
+                                            {label}
+                                          </span>
+                                        ))}
+                                        {facilityChips.length > 4 && (
+                                          <span className="place-facility-chip">
+                                            +{facilityChips.length - 4}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+                                    {(preferences.needs.length > 0 ||
+                                      categoryMatches) && (
+                                      <p className="place-search-match small">
+                                        {preferences.needs.length > 0 &&
+                                          (score === null ? (
+                                            <span className="muted">
+                                              Data fasilitas belum cukup
+                                            </span>
+                                          ) : (
+                                            <span className="place-match-score">
+                                              <strong>{score}%</strong> kecocokan
+                                              fasilitas
+                                            </span>
+                                          ))}
+                                        {categoryMatches && (
+                                          <span>Jenis pilihanmu</span>
+                                        )}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div className="place-search-item-status-wrapper">
+                                    <span
+                                      className={`places-legend-icon ${place.accessibilityStatus}`}
+                                      aria-hidden="true"
+                                      title={
+                                        accessibilityStatusMeta[
+                                          place.accessibilityStatus
+                                        ].label
+                                      }
+                                    >
+                                      {statusStyle[place.accessibilityStatus].glyph}
+                                    </span>
+                                    <span className="place-search-status-text small">
+                                      {
+                                        accessibilityStatusMeta[
+                                          place.accessibilityStatus
+                                        ].label
+                                      }
+                                    </span>
+                                  </div>
+                                </button>
+                                <div className="place-search-item-footer">
+                                  <Link
+                                    className="place-result-detail-link small"
+                                    href={`/tempat/${place.id}`}
+                                  >
+                                    Lihat detail tempat
+                                  </Link>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
+                    )
+                  )}
+                </>
+              ) : (
+                /* PBI-08: Tampilan Riwayat Pencarian Terakhir */
+                <div className="place-history-section">
+                  <div className="place-history-header">
+                    <span className="small muted">Riwayat pencarian terakhir</span>
+                    {searchHistory.length > 0 && (
+                      <button
+                        type="button"
+                        className="text-button small"
+                        onClick={handleClearAllHistory}
+                      >
+                        Hapus semua
+                      </button>
+                    )}
+                  </div>
+
+                  {historyState === "loading" ? (
+                    <div className="place-search-loading" role="status">
+                      <Loader2 size={16} className="place-search-spinner" />
+                      <span>Memuat riwayat pencarian…</span>
+                    </div>
+                  ) : historyState === "error" ? (
+                    <div className="place-search-empty">
+                      <p className="error small" role="alert">
+                        {historyError || "Riwayat pencarian belum bisa dimuat."}
+                      </p>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => {
+                          setHistoryState("loading");
+                          setHistoryError("");
+                          setHistoryReloadKey((key) => key + 1);
+                        }}
+                      >
+                        Coba lagi
+                      </button>
+                    </div>
+                  ) : searchHistory.length === 0 ? (
+                    <div className="place-search-empty" role="status">
+                      <p className="place-search-empty-title">
+                        Belum ada riwayat pencarian
+                      </p>
+                      <p className="small muted">
+                        Pencarian dan kombinasi filter yang kamu jalankan akan muncul di sini agar mudah dipakai ulang.
+                      </p>
+                    </div>
+                  ) : (
+                    <ul className="place-history-list">
+                      {searchHistory.map((entry) => {
+                        const pills = summarizeCriteriaLabels(entry);
+                        const title = entry.query || "Filter tempat";
+                        return (
+                          <li key={entry.id} className="place-history-item">
+                            <button
+                              type="button"
+                              className="place-history-apply-btn"
+                              onClick={() => handleApplyHistory(entry)}
+                            >
+                              <Clock
+                                size={15}
+                                className="place-history-icon"
+                                aria-hidden="true"
+                              />
+                              <div className="place-history-info">
+                                <span className="place-history-title">
+                                  {title}
+                                </span>
+                                {pills.length > 0 && (
+                                  <div className="place-active-chips">
+                                    {pills.map((label) => (
+                                      <span key={label} className="place-chip">
+                                        {label}
                                       </span>
                                     ))}
-                                  {categoryMatches && (
-                                    <span>Jenis pilihanmu</span>
-                                  )}
-                                </p>
-                              )}
-                            </div>
-                            <div className="place-search-item-status-wrapper">
-                              <span
-                                className={`places-legend-icon ${place.accessibilityStatus}`}
-                                aria-hidden="true"
-                                title={
-                                  accessibilityStatusMeta[
-                                    place.accessibilityStatus
-                                  ].label
-                                }
-                              >
-                                {statusStyle[place.accessibilityStatus].glyph}
+                                  </div>
+                                )}
+                              </div>
+                              <span className="small muted place-history-count">
+                                {entry.resultCount} hasil
                               </span>
-                              <span className="place-search-status-text small">
-                                {
-                                  accessibilityStatusMeta[
-                                    place.accessibilityStatus
-                                  ].label
-                                }
-                              </span>
-                            </div>
-                          </button>
-                        </li>
-                      ))}
+                            </button>
+                            <button
+                              type="button"
+                              className="place-history-delete-btn"
+                              aria-label={`Hapus riwayat ${title}`}
+                              onClick={() => handleDeleteHistoryItem(entry.id)}
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                            </button>
+                          </li>
+                        );
+                      })}
                     </ul>
-                  </>
-                )
+                  )}
+                </div>
               )}
             </div>
           )}
         </div>
+
+        <SearchFilterPanel
+          criteria={criteria}
+          savedFilters={savedFilters}
+          savedFiltersState={savedFiltersState}
+          savedFiltersError={savedFiltersError}
+          onApplyCriteria={handleApplyCriteria}
+          onResetCriteria={handleResetAll}
+          onReloadFilters={() => {
+            setSavedFiltersState("loading");
+            setSavedFiltersError("");
+            setFiltersReloadKey((key) => key + 1);
+          }}
+          onSavedFiltersChange={setSavedFilters}
+        />
+
         <PreferencesPanel
           preferences={preferences}
           unavailable={preferencesUnavailable}
@@ -631,13 +1250,34 @@ function PlaceLayer({
             ))}
           </ul>
           <p className="places-panel-status small" role="status">
-            {state === "loading" && "Memuat tempat…"}
-            {state === "ready" &&
-              (places.length
-                ? `${places.length} tempat di area ini.${truncated ? " Perbesar peta untuk melihat semua tempat." : ""}`
-                : "Belum ada data tempat di area ini.")}
+            {isFilterMode ? (
+              isSearching ? (
+                "Menyaring tempat…"
+              ) : places.length ? (
+                `Menampilkan ${places.length} hasil pencarian/filter di peta.`
+              ) : (
+                "Tidak ada tempat yang cocok dengan filter aktif."
+              )
+            ) : (
+              <>
+                {state === "loading" && "Memuat tempat…"}
+                {state === "ready" &&
+                  (places.length
+                    ? `${places.length} tempat di area ini.${truncated ? " Perbesar peta untuk melihat semua tempat." : ""}`
+                    : "Belum ada data tempat di area ini.")}
+              </>
+            )}
           </p>
-          {state === "error" && (
+          {isFilterMode && (
+            <button
+              type="button"
+              className="text-button small"
+              onClick={handleResetAll}
+            >
+              Reset filter peta
+            </button>
+          )}
+          {state === "error" && !isFilterMode && (
             <div className="places-panel-error">
               <p className="error small" role="alert">
                 Data tempat belum bisa dimuat.
@@ -657,7 +1297,9 @@ function PlaceLayer({
           {places.length > 0 && (
             <details className="places-list">
               <summary className="text-button">
-                Daftar tempat di area ini
+                {isFilterMode
+                  ? "Daftar hasil pencarian"
+                  : "Daftar tempat di area ini"}
               </summary>
               <ul>
                 {places.slice(0, LIST_LIMIT).map((place) => (
@@ -764,13 +1406,19 @@ function PlaceLayer({
             {selected.category && (
               <p>
                 <span className="muted">Kategori: </span>
-                <strong>{selected.category}</strong>
+                <strong>{categoryDisplayLabel(selected.category)}</strong>
               </p>
             )}
             {selected.address && (
               <p>
                 <span className="muted">Alamat: </span>
                 <span>{selected.address}</span>
+              </p>
+            )}
+            {formatDistanceMeters(selected.distanceMeters) && (
+              <p>
+                <span className="muted">Jarak: </span>
+                <strong>{formatDistanceMeters(selected.distanceMeters)}</strong>
               </p>
             )}
           </div>
