@@ -11,17 +11,18 @@
 .place-search-toolbar {
   position: absolute;
   top: 14px;
-  left: max(310px, calc(50% - 320px));
-  width: min(640px, calc(100% - 324px));
+  left: max(310px, calc(50% - 360px));
+  width: min(740px, calc(100% - 324px));
   z-index: 10;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 8px;
 }
 
-.place-search-container { min-width: 0; }
+.place-search-container { position: relative; min-width: 0; }
 .place-search-input::-webkit-search-cancel-button { display: none; }
 
+.place-filter-trigger,
 .place-preferences-trigger {
   display: inline-flex;
   align-items: center;
@@ -37,8 +38,11 @@
   font-size: .875rem;
   font-weight: 700;
   box-shadow: var(--shadow);
+  cursor: pointer;
 }
+.place-filter-trigger:hover,
 .place-preferences-trigger:hover { background: var(--mint); }
+.place-filter-trigger svg,
 .place-preferences-trigger svg { flex: none; }
 .place-preferences-count { min-width: 1.5em; padding-inline: 4px; border-radius: 5px; background: var(--mint); font-variant-numeric: tabular-nums; }
 .place-preferences-announcement:empty { position: absolute; }
@@ -460,8 +464,377 @@
 .place-card-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--green-dark); font-weight: 600; text-decoration: underline; }
 .place-card-save { display: grid; justify-items: start; gap: 4px; }
 
+/* PBI-07 & PBI-08: Filter kombinasi, filter favorit, hasil pencarian & riwayat */
+.place-search-history-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.place-search-history-btn:hover,
+.place-search-history-btn.active {
+  background: var(--mint);
+  color: var(--green-dark);
+}
+
+.place-dropdown-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: #f8fafc;
+}
+.place-dropdown-mode-btn {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.place-dropdown-mode-btn.active {
+  border-bottom-color: var(--green);
+  background: white;
+  color: var(--green-dark);
+}
+
+.place-active-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: #f8fafc;
+}
+
+.place-active-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.place-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--green-dark);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.place-chip-removable {
+  min-height: 30px;
+  cursor: pointer;
+}
+.place-chip-removable:hover {
+  border-color: var(--green);
+}
+
+.place-search-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.place-search-controls .place-search-sort {
+  padding: 0;
+}
+
+.place-locate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: var(--green-dark);
+  font-weight: 600;
+  cursor: pointer;
+}
+.place-locate-btn:hover:not(:disabled) {
+  border-color: var(--green);
+  background: var(--mint);
+}
+
+.place-search-notice {
+  margin: 0;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: #fef9c3;
+  color: #713f12;
+}
+
+.place-search-summary {
+  margin: 0;
+  padding: 8px 16px 2px;
+}
+
+.place-empty-reset-btn {
+  margin-top: 10px;
+}
+
+.place-search-list-row {
+  display: grid;
+}
+
+.place-distance-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  flex-shrink: 0;
+}
+
+.place-result-facilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.place-facility-chip {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--ink);
+}
+
+.place-search-item-footer {
+  padding: 0 16px 8px;
+}
+
+.place-result-detail-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--green-dark);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Riwayat pencarian */
+.place-history-section {
+  display: grid;
+}
+.place-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.place-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.place-history-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.place-history-item:last-child {
+  border-bottom: none;
+}
+.place-history-apply-btn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px 8px 16px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.place-history-apply-btn:hover {
+  background: var(--mint);
+}
+.place-history-icon {
+  color: var(--muted);
+}
+.place-history-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.place-history-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place-history-count {
+  white-space: nowrap;
+}
+.place-history-delete-btn {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.place-history-delete-btn:hover {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+/* Dialog Filter & Favorit */
+.place-filter-dialog[open] {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+.place-filter-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+  background: #f8fafc;
+}
+.place-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.place-filter-tab.active {
+  border-bottom-color: var(--green);
+  background: white;
+  color: var(--green-dark);
+}
+.place-status-radio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 6px;
+}
+.place-status-radio-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.place-status-radio-option:has(:checked) {
+  border-color: var(--green);
+  background: var(--mint);
+  color: var(--green-dark);
+  font-weight: 600;
+}
+.place-status-radio-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+
+.place-favorite-create-box {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.place-favorite-heading {
+  margin: 0;
+  font-size: 1rem;
+}
+.place-favorite-list-section {
+  display: grid;
+  gap: 10px;
+}
+.place-favorite-feedback {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.place-favorite-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.place-favorite-item {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: white;
+}
+.place-favorite-item-main {
+  display: grid;
+  gap: 6px;
+}
+.place-favorite-item-name {
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+}
+.place-favorite-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.place-favorite-apply-btn {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+.place-favorite-edit-form {
+  display: grid;
+  gap: 10px;
+}
+.place-favorite-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 @media (max-width: 1020px) {
-  .place-search-toolbar { left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 28px)); }
+  .place-search-toolbar { left: 50%; transform: translateX(-50%); width: min(720px, calc(100% - 28px)); }
   .places-panel {
     top: 72px;
   }
@@ -471,8 +844,11 @@
   .place-preferences-dialog { inset: auto 0 0; width: 100%; max-width: none; height: min(88dvh, 780px); max-height: 100dvh; border-radius: 16px 16px 0 0; }
   .place-preferences-header, .place-preferences-body, .place-preferences-footer { padding-inline: 16px; }
   .place-preferences-footer-actions > .button { flex: 1 1 auto; }
+  .place-filter-trigger,
   .place-preferences-trigger { padding-inline: 8px; gap: 5px; }
+  .place-filter-trigger svg,
   .place-preferences-trigger svg { display: none; }
+  .place-favorite-edit-grid { grid-template-columns: minmax(0, 1fr); }
   .places-panel { max-height: 45%; padding: 10px 12px; }
   /* Layar kecil: kartu detail menggantikan panel legenda supaya peta tetap terlihat */
   .places-panel:has(~ .place-card) { display: none; }
@@ -481,6 +857,7 @@
 }
 
 @media (max-width: 360px) {
+  .place-search-toolbar { grid-template-columns: minmax(0, 1fr); }
   .place-priority-list li { grid-template-columns: auto minmax(0, 1fr); }
   .place-priority-actions { grid-column: 2; }
 }
