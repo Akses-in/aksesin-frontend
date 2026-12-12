@@ -41,7 +41,7 @@ export async function aiBackendRequest(
       body: options?.body ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(45000), // Panggilan AI butuh waktu beberapa detik
+      signal: AbortSignal.timeout(60000), // Panggilan AI beserta fallback model butuh waktu
     });
   } catch (err) {
     console.error("AI backend request error:", err);

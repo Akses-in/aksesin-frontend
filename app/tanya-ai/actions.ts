@@ -184,6 +184,58 @@ export async function sendMessageAction(
   }
 }
 
+export async function editMessageAction(
+  sessionId: string,
+  messageId: string,
+  message: string,
+): Promise<{
+  data?: {
+    userMessage: AiChatMessage;
+    assistantMessage: AiChatMessage;
+  };
+  error?: string;
+}> {
+  const trimmed = message.trim();
+  if (!trimmed) {
+    return { error: "Pertanyaan tidak boleh kosong." };
+  }
+  if (trimmed.length > 4000) {
+    return { error: "Pertanyaan maksimal 4000 karakter." };
+  }
+
+  try {
+    const { token } = await getAuthToken();
+    const resp = await aiBackendRequest(
+      `/api/ai-chat/sessions/${sessionId}/messages/${messageId}`,
+      token,
+      {
+        method: "PATCH",
+        body: { message: trimmed },
+      },
+    );
+    if (!resp || !resp.ok) {
+      const errJson = await resp?.json().catch(() => ({}));
+      return {
+        error:
+          errJson?.message ||
+          "Gagal memperbarui pertanyaan. Silakan coba sesaat lagi.",
+      };
+    }
+    const json = (await resp.json()) as {
+      data: { userMessage: AiChatMessage; assistantMessage: AiChatMessage };
+    };
+    revalidatePath("/tanya-ai");
+    return { data: json.data };
+  } catch (err: unknown) {
+    return {
+      error: getErrorMessage(
+        err,
+        "Layanan sedang tidak dapat dijangkau. Silakan periksa koneksi Anda.",
+      ),
+    };
+  }
+}
+
 export async function searchSessionsAction(query: string): Promise<{
   data?: AiChatSearchResult[];
   error?: string;
