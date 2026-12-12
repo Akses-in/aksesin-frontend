@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { signOut } from "../actions";
+import { NotificationBell } from "./notification-bell";
 
 export function Icon({ name, size }: { name: string; size: number }) {
   return <Image src={`/figma/${name}.svg`} width={size} height={size} alt="" unoptimized />;
@@ -12,7 +13,7 @@ export function Site({
   children: React.ReactNode;
   name?: string;
   variant?: "register" | "preferences" | "summary";
-  activePage?: "home" | "saved-places" | "activities" | "ai-chat";
+  activePage?: "home" | "saved-places" | "activities" | "ai-chat" | "reports" | "points" | "notifications";
   showFooter?: boolean;
 }) {
   const initials = name?.split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("");
@@ -33,22 +34,30 @@ export function Site({
                 <Link href="/tanya-ai" aria-current={activePage === "ai-chat" ? "page" : undefined}>Tanya AI</Link>
                 <Link href="/riwayat-aktivitas" aria-current={activePage === "activities" ? "page" : undefined}>Riwayat aktivitas</Link>
                 <Link href="/lokasi-tersimpan" aria-current={activePage === "saved-places" ? "page" : undefined}>Lokasi tersimpan</Link>
+                <Link href="/laporan-saya" aria-current={activePage === "reports" ? "page" : undefined}>My Reports</Link>
+                <Link href="/poin-saya" aria-current={activePage === "points" ? "page" : undefined}>My Points</Link>
               </>
             )}
             <Link href="/bantuan">Pusat bantuan</Link>
             {!name && <Link className="green" href="/privasi">Privasi</Link>}
           </nav>
           {name && (
-            <details className="account-menu">
-              <summary><span className="avatar" aria-hidden="true">{initials}</span><span>{name}</span><Icon name="summary-chevron-down" size={16} /></summary>
-              <div className="account-menu-panel">
-                <Link href="/akun">Profil saya</Link>
-                <Link href="/tanya-ai">Tanya AI</Link>
-                <Link href="/riwayat-aktivitas">Riwayat aktivitas</Link>
-                <Link href="/kartu-aksesibilitas">Kartu aksesibilitas</Link>
-                <form action={signOut}><button type="submit">Keluar</button></form>
-              </div>
-            </details>
+            <div className="site-user-actions">
+              <NotificationBell />
+              <details className="account-menu">
+                <summary><span className="avatar" aria-hidden="true">{initials}</span><span>{name}</span><Icon name="summary-chevron-down" size={16} /></summary>
+                <div className="account-menu-panel">
+                  <Link href="/akun">Profil saya</Link>
+                  <Link href="/laporan-saya">My Reports</Link>
+                  <Link href="/poin-saya">My Points</Link>
+                  <Link href="/notifikasi">Notifikasi</Link>
+                  <Link href="/tanya-ai">Tanya AI</Link>
+                  <Link href="/riwayat-aktivitas">Riwayat aktivitas</Link>
+                  <Link href="/kartu-aksesibilitas">Kartu aksesibilitas</Link>
+                  <form action={signOut}><button type="submit">Keluar</button></form>
+                </div>
+              </details>
+            </div>
           )}
         </div>
       </header>
