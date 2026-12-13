@@ -7,7 +7,7 @@ import type {
 } from "maplibre-gl";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Loader2, LocateFixed, Search, Trash2, X } from "lucide-react";
+import { Clock, Flag, Loader2, LocateFixed, Search, Trash2, X } from "lucide-react";
 import { Map } from "@/components/ui/map";
 import {
   accessibilityAttributeKeys,
@@ -43,6 +43,7 @@ import { ActionForm } from "../_components/action-form";
 import { addSavedPlace } from "../lokasi-tersimpan/place-actions";
 import { PlaceReviewsView } from "./place-reviews-view";
 import { PreferencesPanel } from "./preferences-panel";
+import { ReportLocationModal } from "./report-location-modal";
 import { SearchFilterPanel } from "./search-filter-panel";
 
 type PublicPlace = {
@@ -129,6 +130,7 @@ function PlaceLayer({
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [truncated, setTruncated] = useState(false);
   const [selected, setSelected] = useState<PublicPlace | null>(null);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   // PBI-07 & PBI-08: Search, combination filters, sorting, geolocation, favorites & history
@@ -1368,39 +1370,50 @@ function PlaceLayer({
             </button>
           </div>
 
-          {savedPlaceIds.includes(selected.id) ? (
-            <div className="place-card-save">
-              <p className="small" role="status">
-                Lokasi tersimpan.
-              </p>
-              <Link className="place-card-link small" href="/lokasi-tersimpan">
-                Kelola lokasi tersimpan
-              </Link>
-            </div>
-          ) : (
-            <ActionForm
-              key={selected.id}
-              className="place-card-save"
-              action={() => addSavedPlace(selected.id)}
+          <div className="place-card-actions-bar">
+            {savedPlaceIds.includes(selected.id) ? (
+              <div className="place-card-save">
+                <p className="small" role="status">
+                  Lokasi tersimpan.
+                </p>
+                <Link className="place-card-link small" href="/lokasi-tersimpan">
+                  Kelola lokasi tersimpan
+                </Link>
+              </div>
+            ) : (
+              <ActionForm
+                key={selected.id}
+                className="place-card-save"
+                action={() => addSavedPlace(selected.id)}
+              >
+                {(pending, error) => (
+                  <>
+                    <button
+                      type="submit"
+                      className="button primary"
+                      disabled={pending}
+                    >
+                      {pending ? "Menyimpan…" : "Simpan lokasi"}
+                    </button>
+                    {error && (
+                      <p className="error small" role="alert">
+                        {error}
+                      </p>
+                    )}
+                  </>
+                )}
+              </ActionForm>
+            )}
+
+            <button
+              type="button"
+              className="report-location-trigger"
+              onClick={() => setIsReportModalOpen(true)}
             >
-              {(pending, error) => (
-                <>
-                  <button
-                    type="submit"
-                    className="button primary"
-                    disabled={pending}
-                  >
-                    {pending ? "Menyimpan…" : "Simpan lokasi"}
-                  </button>
-                  {error && (
-                    <p className="error small" role="alert">
-                      {error}
-                    </p>
-                  )}
-                </>
-              )}
-            </ActionForm>
-          )}
+              <Flag size={14} aria-hidden="true" />
+              Report Location
+            </button>
+          </div>
 
           <div className="place-card-meta-list small">
             {selected.category && (
@@ -1530,6 +1543,17 @@ function PlaceLayer({
             </a>
           )}
         </section>
+      )}
+
+      {selected && (
+        <ReportLocationModal
+          key={`report-${selected.id}`}
+          placeId={selected.id}
+          placeName={selected.name}
+          placeAddress={selected.address}
+          isOpen={isReportModalOpen}
+          onClose={() => setIsReportModalOpen(false)}
+        />
       )}
     </>
   );

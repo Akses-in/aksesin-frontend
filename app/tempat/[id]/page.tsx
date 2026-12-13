@@ -17,6 +17,7 @@ import { Site } from "../../_components/site";
 import { optionalViewer, placeBackend } from "./backend";
 import { ExperienceNotes } from "./experience-notes";
 import { PhotoGallery } from "./photo-gallery";
+import { PlaceDetailReportButton } from "./report-button";
 import "./place-detail.css";
 
 // generateMetadata dan halaman memakai hasil yang sama dalam satu request.
@@ -126,6 +127,12 @@ async function PlaceDetailContent({ params }: { params: PageProps<"/tempat/[id]"
           <div className="place-detail-meta">
             <span className={status.badge}>Status aksesibilitas: {status.label}</span>
             <LatestUpdateText summary={latestUpdate} />
+            <PlaceDetailReportButton
+              placeId={detail.id}
+              placeName={detail.name}
+              placeAddress={detail.address}
+              signedIn={Boolean(viewer)}
+            />
           </div>
         </header>
 

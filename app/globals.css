@@ -595,3 +595,319 @@ textarea { width: 100%; min-height: 88px; padding: 12px 14px; resize: vertical; 
 
 .contribution-evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 12px; }
 .contribution-evidence img { display: block; width: 100%; height: 220px; object-fit: contain; background: var(--input); border-radius: 12px; }
+
+/* Location Report & Reward System (Global UI) */
+.site-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.account-menu-panel { min-width: 190px; }
+
+/* Status Badges: Pending=Kuning, Approved=Hijau, Rejected=Merah, Revision Required=Oranye */
+.badge.report-status-pending {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-weight: 600;
+}
+
+.badge.report-status-approved {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+  font-weight: 600;
+}
+
+.badge.report-status-rejected {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  font-weight: 600;
+}
+
+.badge.report-status-revision {
+  background: #ffedd5;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+  font-weight: 600;
+}
+
+/* Header Notification Bell */
+.notif-bell-wrap {
+  position: relative;
+}
+
+.notif-bell-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--input);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.notif-bell-btn:hover {
+  background: var(--mint);
+  border-color: var(--green);
+  color: var(--green-dark);
+}
+
+.notif-bell-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+
+.notif-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(360px, calc(100vw - 24px));
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
+  z-index: 40;
+  overflow: hidden;
+}
+
+.notif-dropdown-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--input);
+}
+
+.notif-dropdown-empty {
+  padding: 20px 14px;
+  text-align: center;
+}
+
+.notif-dropdown-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.notif-dropdown-item + .notif-dropdown-item {
+  border-top: 1px solid var(--border);
+}
+
+.notif-dropdown-item a {
+  display: grid;
+  gap: 3px;
+  padding: 10px 14px;
+  transition: background 0.15s ease;
+}
+
+.notif-dropdown-item.unread a {
+  background: #f3fbf7;
+}
+
+.notif-dropdown-item a:hover {
+  background: var(--mint);
+}
+
+.notif-dropdown-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notif-dropdown-item-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.notif-unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  flex-shrink: 0;
+}
+
+.notif-dropdown-item-msg {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.notif-dropdown-item-time {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.notif-dropdown-footer {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--input);
+  text-align: center;
+}
+
+/* My Reports & My Points */
+.report-card-list {
+  display: grid;
+  gap: 16px;
+}
+
+.report-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.report-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.report-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.report-admin-note {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  display: grid;
+  gap: 4px;
+}
+
+.report-admin-note.revision {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+}
+
+.report-admin-note.rejected {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.report-admin-note.approved {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.report-points-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+}
+
+.report-points-pill.zero {
+  background: #f1f5f9;
+  color: #64748b;
+  border-color: #e2e8f0;
+}
+
+.points-hero-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: clamp(20px, 3vw, 28px);
+  border-radius: 16px;
+  background: linear-gradient(135deg, #087c53 0%, #065b40 100%);
+  color: #ffffff;
+  box-shadow: var(--shadow);
+}
+
+.points-hero-val {
+  font-size: clamp(32px, 5vw, 44px);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.leaderboard-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.leaderboard-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input);
+}
+
+.leaderboard-row.current-user {
+  border-color: var(--green);
+  background: var(--mint);
+}
+
+.leaderboard-rank {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.leaderboard-row.current-user .leaderboard-rank {
+  background: var(--green);
+  color: #ffffff;
+  border-color: var(--green);
+}
+
+@media (max-width: 600px) {
+  .site-user-actions {
+    justify-self: end;
+  }
+}

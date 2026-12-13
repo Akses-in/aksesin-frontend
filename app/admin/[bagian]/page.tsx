@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { OsmImportSection } from "../_impor-osm/osm-import-section";
 import { CardQueueSection } from "../_kartu-digital/card-queue-section";
 import { ContributionSection } from "../_kontribusi/contribution-section";
+import { ReportManagementSection } from "../_laporan/report-management-section";
 import { adminSections } from "../sections";
 import { PetaSection } from "../_peta/peta-section";
 import { AdminWorkspace } from "../workspace";
@@ -32,6 +33,14 @@ async function Section({
     return (
       <AdminWorkspace section={section}>
         <ContributionSection searchParams={await searchParams} />
+      </AdminWorkspace>
+    );
+  }
+
+  if (section.slug === "laporan") {
+    return (
+      <AdminWorkspace section={section}>
+        <ReportManagementSection searchParams={await searchParams} />
       </AdminWorkspace>
     );
   }

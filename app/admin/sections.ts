@@ -13,6 +13,13 @@ export const adminSections = [
     next: "Daftar kontribusi akan tersedia setelah backend terhubung.",
   },
   {
+    slug: "laporan",
+    title: "Report Management",
+    heading: "Report Management",
+    description: "Tinjau laporan lokasi dari pengguna, verifikasi bukti foto, dan kelola keputusan serta poin reward.",
+    next: "Daftar laporan lokasi akan tampil setelah backend terhubung.",
+  },
+  {
     slug: "impor-osm",
     title: "Impor OSM",
     heading: "Impor data OpenStreetMap",
