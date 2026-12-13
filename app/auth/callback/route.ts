@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
     const supabase = await serverSupabase(true);
     const { data, error } = await supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined);
     if (!error && data.user?.email_confirmed_at && loginEmail(data.user.email) && !data.user.new_email) {
-      destination = accountUpdate ? "/akun/edit?email=terverifikasi" : "/onboarding";
+      destination = accountUpdate ? "/akun/edit?email=terverifikasi" : "/beranda";
     }
   }
 

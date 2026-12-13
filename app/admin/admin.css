@@ -10,7 +10,6 @@
   background: var(--mint);
 }
 
-.admin-bar { min-height: 72px; }
 .admin-identity, .admin-session {
   display: flex;
   align-items: center;
@@ -30,7 +29,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.admin-session .button { min-height: 44px; padding-inline: 14px; }
 
 .admin-workspace {
   display: grid;
@@ -41,8 +39,6 @@
 }
 .admin-content { min-width: 0; }
 .admin-nav { display: grid; gap: 4px; }
-.admin-nav .eyebrow { padding: 0 12px 5px; }
-.admin-nav-group { margin-top: 14px; }
 .admin-nav a {
   display: flex;
   align-items: center;
@@ -200,7 +196,6 @@
   .admin-name { display: none; }
   .admin-workspace { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 16px 36px; }
   .admin-nav { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-  .admin-nav .eyebrow { display: none; }
   .admin-nav a { padding-inline: 9px; }
   .admin-directory > h2, .admin-directory a { padding-inline: 16px; }
 }
@@ -289,4 +284,40 @@
   .card-admin-filters {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.admin-report-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--border);
+}
+
+.admin-report-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 16px;
+}
+
+.admin-report-row + .admin-report-row { border-top: 1px solid var(--border); }
+
+.admin-report-info {
+  display: grid;
+  flex: 1 1 240px;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.admin-report-info h3, .admin-report-info p { margin: 0; }
+.admin-report-info h3 { font-size: 16px; }
+
+.admin-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }

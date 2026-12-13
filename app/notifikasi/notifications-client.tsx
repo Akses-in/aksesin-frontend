@@ -47,7 +47,7 @@ export function NotificationsClient({
       <div className="status-heading">
         <div>
           <p className="small muted">PUSAT PEMBERITAHUAN</p>
-          <h2 id="notif-page-heading">Notifikasi Laporan & Poin</h2>
+          <h2 id="notif-page-heading">Laporan dan poin</h2>
         </div>
         <span className={unreadCount > 0 ? "badge active" : "badge"} role="status">
           {unreadCount > 0 ? `${unreadCount} belum dibaca` : "Semua terbaca"}

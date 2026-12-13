@@ -16,6 +16,7 @@ export async function AdminWorkspace({
 }) {
   const { admin } = await requireAdmin();
   const name = admin && accountName(admin);
+  const title = section ? ("heading" in section ? section.heading : section.title) : "Ringkasan admin";
 
   return (
     <>
@@ -37,9 +38,7 @@ export async function AdminWorkspace({
       </header>
       <div className="site-width admin-workspace">
         <nav className="admin-nav" aria-label="Navigasi admin">
-          <p className="eyebrow muted">Ruang kerja</p>
           <Link href="/admin" prefetch={false} aria-current={!section ? "page" : undefined}>Ringkasan</Link>
-          <p className="eyebrow muted admin-nav-group">Manajemen</p>
           {adminSections.map((item) => (
             <Link key={item.slug} href={`/admin/${item.slug}`} prefetch={false}
               aria-current={section?.slug === item.slug ? "page" : undefined}>{item.title}</Link>
@@ -47,11 +46,8 @@ export async function AdminWorkspace({
         </nav>
         <main id="konten" className="page-stack admin-content" tabIndex={-1}>
           <div className="page-heading">
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
-              <h1>{section ? ("heading" in section ? section.heading : `Manajemen ${section.title.toLowerCase()}`) : "Ringkasan admin"}</h1>
-              {section && <span className="badge active" style={{ fontSize: "13px", fontWeight: "600" }}>Admin</span>}
-            </div>
-            <p>{section?.description ?? "Pilih bagian yang ingin kamu kelola."}</p>
+            <h1>{title}</h1>
+            {section && !children && <p>{section.description}</p>}
           </div>
           {logoutFailed && <p className="error" role="alert">Sesi belum bisa diakhiri. Coba keluar lagi.</p>}
           {section && children ? children : section ? (

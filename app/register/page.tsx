@@ -14,8 +14,8 @@ async function RegisterOptions({ params }: { params: PageProps<"/register">["sea
   return (
     <>
       <div className="page-heading">
-        <h1 id="register-title">{whatsapp ? "Daftar dengan WhatsApp" : "Daftar akun Aksesin"}</h1>
-        <p>{whatsapp ? "Verifikasi nomor WhatsApp untuk membuat akun." : "Gunakan email untuk membuat akunmu."}</p>
+        <h1 id="register-title">{whatsapp ? "Daftar dengan WhatsApp" : "Daftar dengan email"}</h1>
+        {whatsapp && <p>Kode verifikasi dikirim ke nomor WhatsApp kamu.</p>}
       </div>
       <CredentialsForm key={whatsapp ? "whatsapp" : "email"} mode={whatsapp ? "register-whatsapp" : "register"} showAccountLink={false} />
       <div className="auth-divider"><span>atau daftar dengan</span></div>

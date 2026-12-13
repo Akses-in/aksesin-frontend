@@ -46,10 +46,15 @@ export async function serverSupabase(writable = false, scope: SessionScope = "ac
   }, scope);
 }
 
-export async function verifiedAccount(writable = false) {
+export async function optionalAccount(writable = false) {
   const supabase = await serverSupabase(writable);
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user?.email_confirmed_at && !user?.phone_confirmed_at) redirect("/masuk");
+  return { supabase, user: user?.email_confirmed_at || user?.phone_confirmed_at ? user : null };
+}
+
+export async function verifiedAccount(writable = false) {
+  const { supabase, user } = await optionalAccount(writable);
+  if (!user) redirect("/masuk");
   return { supabase, user };
 }
 

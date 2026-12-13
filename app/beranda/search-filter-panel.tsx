@@ -30,6 +30,7 @@ const STATUS_OPTIONS: { value: AccessibilityStatus | ""; label: string; glyph?: 
 ];
 
 type SearchFilterPanelProps = {
+  signedIn: boolean;
   criteria: SearchCriteria;
   savedFilters: SavedSearchFilter[];
   savedFiltersState: "loading" | "ready" | "error";
@@ -43,6 +44,7 @@ type SearchFilterPanelProps = {
 };
 
 export function SearchFilterPanel({
+  signedIn,
   criteria,
   savedFilters,
   savedFiltersState,
@@ -292,7 +294,7 @@ export function SearchFilterPanel({
         <div className="place-preferences-header">
           <div>
             <h2 id="place-filter-dialog-title" tabIndex={-1} ref={headingRef}>
-              Filter &amp; favorit pencarian
+              {signedIn ? "Filter dan favorit" : "Filter pencarian"}
             </h2>
             <p className="small muted">
               Gabungkan kategori, fasilitas aksesibilitas, dan status tempat.
@@ -308,40 +310,42 @@ export function SearchFilterPanel({
           </button>
         </div>
 
-        <div className="place-filter-tabs" role="tablist" aria-label="Bagian filter pencarian">
-          <button
-            type="button"
-            role="tab"
-            id="tab-filter-criteria"
-            aria-selected={activeTab === "filters"}
-            aria-controls="panel-filter-criteria"
-            className={activeTab === "filters" ? "place-filter-tab active" : "place-filter-tab"}
-            onClick={() => setActiveTab("filters")}
-          >
-            Filter pencarian
-            {countActiveFilters(draft) > 0 && (
-              <span className="place-preferences-count">{countActiveFilters(draft)}</span>
-            )}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-filter-favorites"
-            aria-selected={activeTab === "favorites"}
-            aria-controls="panel-filter-favorites"
-            className={activeTab === "favorites" ? "place-filter-tab active" : "place-filter-tab"}
-            onClick={() => setActiveTab("favorites")}
-          >
-            <Bookmark size={15} aria-hidden="true" />
-            Filter favorit ({savedFilters.length})
-          </button>
-        </div>
+        {signedIn && (
+          <div className="place-filter-tabs" role="tablist" aria-label="Bagian filter pencarian">
+            <button
+              type="button"
+              role="tab"
+              id="tab-filter-criteria"
+              aria-selected={activeTab === "filters"}
+              aria-controls="panel-filter-criteria"
+              className={activeTab === "filters" ? "place-filter-tab active" : "place-filter-tab"}
+              onClick={() => setActiveTab("filters")}
+            >
+              Filter pencarian
+              {countActiveFilters(draft) > 0 && (
+                <span className="place-preferences-count">{countActiveFilters(draft)}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-filter-favorites"
+              aria-selected={activeTab === "favorites"}
+              aria-controls="panel-filter-favorites"
+              className={activeTab === "favorites" ? "place-filter-tab active" : "place-filter-tab"}
+              onClick={() => setActiveTab("favorites")}
+            >
+              <Bookmark size={15} aria-hidden="true" />
+              Filter favorit ({savedFilters.length})
+            </button>
+          </div>
+        )}
 
         {activeTab === "filters" ? (
           <form
             id="panel-filter-criteria"
-            role="tabpanel"
-            aria-labelledby="tab-filter-criteria"
+            role={signedIn ? "tabpanel" : undefined}
+            aria-labelledby={signedIn ? "tab-filter-criteria" : undefined}
             className="place-preferences-form"
             onSubmit={handleApply}
           >
@@ -473,13 +477,15 @@ export function SearchFilterPanel({
                 >
                   Reset filter
                 </button>
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => setActiveTab("favorites")}
-                >
-                  Simpan favorit
-                </button>
+                {signedIn && (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => setActiveTab("favorites")}
+                  >
+                    Simpan favorit
+                  </button>
+                )}
                 <button type="submit" className="button primary">
                   Terapkan filter
                 </button>

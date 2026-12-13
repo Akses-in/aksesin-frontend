@@ -189,7 +189,7 @@ export function ReportLocationModal({
             </p>
             <div className="report-modal-footer">
               <Link className="button secondary" href="/laporan-saya" onClick={resetAndClose}>
-                Lihat My Reports
+                Lihat laporan
               </Link>
               <button type="button" className="button primary" onClick={resetAndClose}>
                 Selesai

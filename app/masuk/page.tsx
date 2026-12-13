@@ -14,8 +14,8 @@ async function SignInOptions({ params }: { params: PageProps<"/masuk">["searchPa
   return (
     <>
       <div className="page-heading">
-        <h1 id="login-title">{whatsapp ? "Masuk dengan WhatsApp" : "Selamat datang kembali"}</h1>
-        <p>{whatsapp ? "Kami akan mengirim kode masuk ke nomor WhatsApp kamu." : "Masuk ke akun Aksesin dengan email dan password kamu."}</p>
+        <h1 id="login-title">{whatsapp ? "Masuk dengan WhatsApp" : "Masuk dengan email"}</h1>
+        {whatsapp && <p>Kode masuk dikirim ke nomor WhatsApp kamu.</p>}
       </div>
       {verifikasi === "1" && <p className="notice" role="status">Tautan verifikasi email tidak dapat digunakan.</p>}
       {whatsapp && terdaftar === "1" && <p className="notice" role="status">Nomor sudah terdaftar. Minta kode untuk masuk.</p>}
@@ -26,7 +26,7 @@ async function SignInOptions({ params }: { params: PageProps<"/masuk">["searchPa
           {whatsapp ? "Email dan password" : "Nomor WhatsApp"}
         </Link>
       </nav>
-      <p className="auth-account-link">Belum punya akun? <Link href={whatsapp ? "/register?metode=whatsapp" : "/register"}>Daftar sekarang</Link></p>
+      <p className="auth-account-link">Belum punya akun? <Link href={whatsapp ? "/register?metode=whatsapp" : "/register"}>Daftar</Link></p>
     </>
   );
 }

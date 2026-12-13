@@ -21,7 +21,6 @@ async function VerifyNumber({ params }: { params: PageProps<"/akun/verifikasi-no
       <main id="konten" className="narrow-main" tabIndex={-1}>
         <section className="panel page-stack verification-panel">
           <div className="page-heading">
-            <p className="eyebrow">Pengaturan akun</p>
             <h1>Verifikasi nomor baru</h1>
             <p>Masukkan kode 6 digit yang dikirim ke nomor berakhiran {pending.phone.slice(-4)}.</p>
           </div>

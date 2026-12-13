@@ -68,6 +68,10 @@ export function NotificationBell() {
       }
     }
     function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" &&
+        containerRef.current?.querySelector(".notif-dropdown")?.contains(document.activeElement)) {
+        containerRef.current.querySelector("button")?.focus();
+      }
       if (event.key === "Escape") setOpen(false);
     }
     document.addEventListener("mousedown", handleOutsideClick);
@@ -110,7 +114,6 @@ export function NotificationBell() {
           }
         }}
         aria-expanded={open}
-        aria-haspopup="true"
         aria-label={unreadCount > 0 ? `Notifikasi (${unreadCount} belum dibaca)` : "Notifikasi"}
       >
         <Bell size={19} aria-hidden="true" />
@@ -132,7 +135,7 @@ export function NotificationBell() {
                 onClick={() => markRead("all")}
               >
                 <CheckCheck size={14} aria-hidden="true" style={{ marginRight: "4px", verticalAlign: "text-bottom" }} />
-                Tandai dibaca
+                Tandai semua dibaca
               </button>
             )}
           </div>
@@ -141,7 +144,7 @@ export function NotificationBell() {
             <p className="small muted notif-dropdown-empty">Memuat notifikasi…</p>
           ) : items.length === 0 ? (
             <p className="small muted notif-dropdown-empty">
-              Belum ada notifikasi laporan atau poin reward.
+              Belum ada notifikasi.
             </p>
           ) : (
             <ul className="notif-dropdown-list">

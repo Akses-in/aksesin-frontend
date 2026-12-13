@@ -128,57 +128,13 @@ async function CardApplicationContent({
   const latestCard = cards[0] ?? null;
   const activeCard =
     cards.find((item) => activeStatuses.has(item.status)) ?? null;
-  const unreadCount = notifications.filter((item) => !item.is_read).length;
-
   return (
-    <Site name={name || "Akun"} variant="summary">
-      <main id="konten" className="site-width account-main" tabIndex={-1}>
-        <aside className="account-sidebar">
-          <p className="eyebrow muted">Pengaturan</p>
-          <nav aria-label="Pengaturan akun">
-            <Link className="icon-line" href="/akun">
-              <Icon name="summary-user-round" size={20} />
-              Akun &amp; preferensi
-            </Link>
-            <Link
-              className="icon-line current"
-              aria-current="page"
-              href="/kartu-aksesibilitas"
-            >
-              <Icon name="register-shield-check" size={20} />
-              <span>Kartu aksesibilitas</span>
-              {unreadCount > 0 && (
-                <span className="badge active" aria-label={`${unreadCount} notifikasi belum dibaca`}>
-                  {unreadCount}
-                </span>
-              )}
-            </Link>
-            <Link className="icon-line" href="/bantuan">
-              <Icon name="summary-circle-help" size={20} />
-              Bantuan
-            </Link>
-          </nav>
-          <div className="sidebar-note small muted">
-            <Icon name="summary-lock-keyhole" size={18} />
-            <p>
-              Dokumen pendukung bersifat rahasia dan hanya diakses untuk proses verifikasi kartu.
-            </p>
-          </div>
-        </aside>
-
+    <Site name={name || "Akun"} variant="summary" activePage="card">
+      <main id="konten" className="site-width user-page" tabIndex={-1}>
         <div className="page-stack">
           <div className="page-heading">
-            <div className="status-heading">
-              <p className="eyebrow">OPSIONAL · PROFIL AKSESIBILITAS</p>
-              <p className="icon-line small muted">
-                <Icon name="summary-lock-keyhole" size={15} />
-                Data milikmu sendiri
-              </p>
-            </div>
-            <h1>Digital Accessibility Card</h1>
-            <p>
-              Ajukan, pantau status verifikasi, perbarui dokumen pendukung, atau batalkan pengajuan kartu aksesibilitas digitalmu kapan saja sebelum verifikasi selesai.
-            </p>
+            <h1>Kartu aksesibilitas</h1>
+            <p>Ajukan kartu dan pantau status verifikasi.</p>
           </div>
 
           {tersimpan === "baru" && (
@@ -220,14 +176,13 @@ async function CardApplicationContent({
               {!activeCard && (
                 <section className="panel page-stack" aria-labelledby="form-pengajuan-heading">
                   <div className="section-intro">
-                    <p className="eyebrow">FORMULIR PENGAJUAN BARU</p>
                     <h2 id="form-pengajuan-heading">
                       {latestCard
-                        ? "Ajukan kembali Digital Accessibility Card"
-                        : "Buat pengajuan Digital Accessibility Card"}
+                        ? "Ajukan ulang kartu"
+                        : "Ajukan kartu"}
                     </h2>
                     <p className="muted">
-                      Pengajuan ini bersifat opsional. Kamu tetap dapat menjelajahi peta dan berkontribusi di Aksesin tanpa kartu ini.
+                      Pengajuan bersifat opsional. Dokumen hanya digunakan untuk verifikasi kartu.
                     </p>
                   </div>
                   <CardApplicationForm defaultName={name} />

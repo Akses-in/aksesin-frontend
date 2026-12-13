@@ -185,22 +185,8 @@ async function Profile({ params }: { params: PageProps<"/akun">["searchParams"] 
   const cardStatus = latestCard ? cardStatusMap[latestCard.status] : null;
 
   return (
-    <Site name={name || "Akun"} variant="summary">
-      <main id="konten" className="site-width account-main" tabIndex={-1}>
-        <aside className="account-sidebar">
-          <p className="eyebrow muted">Pengaturan</p>
-          <nav aria-label="Pengaturan akun">
-            <Link className="icon-line current" aria-current="page" href="/akun"><Icon name="summary-user-round" size={20} />Profil saya</Link>
-            <Link className="icon-line" href="/riwayat-aktivitas"><Icon name="preferences-circle-check" size={20} />Riwayat aktivitas</Link>
-            <Link className="icon-line" href="/kartu-aksesibilitas"><Icon name="register-shield-check" size={20} />Kartu aksesibilitas</Link>
-            <Link className="icon-line" href="/bantuan"><Icon name="summary-circle-help" size={20} />Bantuan</Link>
-          </nav>
-          <Link className="sidebar-privacy" href="/privasi">
-            <Icon name="summary-lock-keyhole" size={18} />
-            Kebijakan privasi
-          </Link>
-        </aside>
-
+    <Site name={name || "Akun"} variant="summary" activePage="profile">
+      <main id="konten" className="site-width user-page" tabIndex={-1}>
         <div className="page-stack">
           <div className="page-heading">
             <h1 className="profile-title">{name || "Profil saya"}</h1>

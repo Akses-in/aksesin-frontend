@@ -8,6 +8,7 @@ import type {
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock, Flag, Loader2, LocateFixed, Search, Trash2, X } from "lucide-react";
+import { LoginPrompt } from "../_components/login-prompt";
 import { Map } from "@/components/ui/map";
 import {
   accessibilityAttributeKeys,
@@ -115,6 +116,7 @@ function hasValidCoordinates<T extends Pick<PublicPlace, "latitude" | "longitude
 }
 
 type PlaceLayerProps = {
+  signedIn: boolean;
   savedPlaceIds: string[];
   preferences: PlacePreferences;
   preferencesUnavailable: boolean;
@@ -122,6 +124,7 @@ type PlaceLayerProps = {
 
 function PlaceLayer({
   map,
+  signedIn,
   savedPlaceIds,
   preferences,
   preferencesUnavailable,
@@ -205,6 +208,7 @@ function PlaceLayer({
 
   // Muat filter favorit milik pengguna (PBI-07)
   useEffect(() => {
+    if (!signedIn) return;
     const controller = new AbortController();
     let active = true;
 
@@ -233,10 +237,11 @@ function PlaceLayer({
       active = false;
       controller.abort();
     };
-  }, [filtersReloadKey]);
+  }, [filtersReloadKey, signedIn]);
 
   // Muat riwayat pencarian terakhir milik pengguna (PBI-08)
   useEffect(() => {
+    if (!signedIn) return;
     const controller = new AbortController();
     let active = true;
 
@@ -265,7 +270,7 @@ function PlaceLayer({
       active = false;
       controller.abort();
     };
-  }, [historyReloadKey]);
+  }, [historyReloadKey, signedIn]);
 
   useEffect(() => {
     if (!map) return;
@@ -454,6 +459,7 @@ function PlaceLayer({
 
   const recordSearchHistory = useCallback(
     (entryCriteria: SearchCriteria, resultCount: number) => {
+      if (!signedIn) return;
       const sig = `${criteriaSignature(entryCriteria)}:${resultCount}`;
       if (lastRecordedHistorySigRef.current === sig) return;
       lastRecordedHistorySigRef.current = sig;
@@ -486,7 +492,7 @@ function PlaceLayer({
           // Kegagalan simpan riwayat tidak mengganggu hasil pencarian utama.
         });
     },
-    [],
+    [signedIn],
   );
 
   // Eksekusi pencarian & filter kombinasi (PBI-07 & PBI-08)
@@ -774,7 +780,7 @@ function PlaceLayer({
                   handleSelectPlace(matches[0]!.place);
                 }
               }}
-              placeholder="Cari nama tempat, kategori, atau lokasi..."
+              placeholder="Cari tempat"
               aria-label="Cari tempat di peta"
               aria-controls={isDropdownOpen ? "place-search-results" : undefined}
             />
@@ -795,22 +801,24 @@ function PlaceLayer({
                 <X size={16} aria-hidden="true" />
               </button>
             ) : null}
-            <button
-              type="button"
-              className={`place-search-history-btn${isDropdownOpen && dropdownMode === "history" ? " active" : ""}`}
-              onClick={() => {
-                if (isDropdownOpen && dropdownMode === "history") {
-                  setIsDropdownOpen(false);
-                } else {
-                  setDropdownMode("history");
-                  setIsDropdownOpen(true);
-                }
-              }}
-              aria-label="Tampilkan riwayat pencarian"
-              title="Riwayat pencarian"
-            >
-              <Clock size={16} aria-hidden="true" />
-            </button>
+            {signedIn && (
+              <button
+                type="button"
+                className={`place-search-history-btn${isDropdownOpen && dropdownMode === "history" ? " active" : ""}`}
+                onClick={() => {
+                  if (isDropdownOpen && dropdownMode === "history") {
+                    setIsDropdownOpen(false);
+                  } else {
+                    setDropdownMode("history");
+                    setIsDropdownOpen(true);
+                  }
+                }}
+                aria-label="Tampilkan riwayat pencarian"
+                title="Riwayat pencarian"
+              >
+                <Clock size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           {isDropdownOpen && (
@@ -1211,6 +1219,7 @@ function PlaceLayer({
         </div>
 
         <SearchFilterPanel
+          signedIn={signedIn}
           criteria={criteria}
           savedFilters={savedFilters}
           savedFiltersState={savedFiltersState}
@@ -1225,10 +1234,9 @@ function PlaceLayer({
           onSavedFiltersChange={setSavedFilters}
         />
 
-        <PreferencesPanel
-          preferences={preferences}
-          unavailable={preferencesUnavailable}
-        />
+        {signedIn && (
+          <PreferencesPanel preferences={preferences} unavailable={preferencesUnavailable} />
+        )}
       </div>
 
       {map && (
@@ -1236,7 +1244,7 @@ function PlaceLayer({
           className="places-panel"
           aria-label="Legenda dan daftar tempat"
         >
-          <h2 className="places-panel-title">Status aksesibilitas</h2>
+          <h2 className="places-panel-title">Legenda peta</h2>
           <ul className="places-legend">
             {counts.map(({ status, total }) => (
               <li key={status}>
@@ -1256,7 +1264,7 @@ function PlaceLayer({
               isSearching ? (
                 "Menyaring tempat…"
               ) : places.length ? (
-                `Menampilkan ${places.length} hasil pencarian/filter di peta.`
+                `${places.length} hasil`
               ) : (
                 "Tidak ada tempat yang cocok dengan filter aktif."
               )
@@ -1301,7 +1309,7 @@ function PlaceLayer({
               <summary className="text-button">
                 {isFilterMode
                   ? "Daftar hasil pencarian"
-                  : "Daftar tempat di area ini"}
+                  : "Daftar tempat"}
               </summary>
               <ul>
                 {places.slice(0, LIST_LIMIT).map((place) => (
@@ -1371,7 +1379,11 @@ function PlaceLayer({
           </div>
 
           <div className="place-card-actions-bar">
-            {savedPlaceIds.includes(selected.id) ? (
+            {!signedIn ? (
+              <LoginPrompt className="button secondary" description="Masuk ke akun Aksesin untuk menyimpan lokasi ini.">
+                Simpan lokasi
+              </LoginPrompt>
+            ) : savedPlaceIds.includes(selected.id) ? (
               <div className="place-card-save">
                 <p className="small" role="status">
                   Lokasi tersimpan.
@@ -1405,14 +1417,21 @@ function PlaceLayer({
               </ActionForm>
             )}
 
-            <button
-              type="button"
-              className="report-location-trigger"
-              onClick={() => setIsReportModalOpen(true)}
-            >
-              <Flag size={14} aria-hidden="true" />
-              Report Location
-            </button>
+            {signedIn ? (
+              <button
+                type="button"
+                className="report-location-trigger"
+                onClick={() => setIsReportModalOpen(true)}
+              >
+                <Flag size={14} aria-hidden="true" />
+                Laporkan lokasi
+              </button>
+            ) : (
+              <LoginPrompt className="report-location-trigger" description="Masuk ke akun Aksesin untuk melaporkan lokasi ini.">
+                <Flag size={14} aria-hidden="true" />
+                Laporkan lokasi
+              </LoginPrompt>
+            )}
           </div>
 
           <div className="place-card-meta-list small">
@@ -1545,7 +1564,7 @@ function PlaceLayer({
         </section>
       )}
 
-      {selected && (
+      {signedIn && selected && (
         <ReportLocationModal
           key={`report-${selected.id}`}
           placeId={selected.id}

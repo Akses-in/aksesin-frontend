@@ -9,9 +9,9 @@ import {
   type UserPointsSummary,
 } from "@/lib/location-reports";
 import { accountName, verifiedAccount } from "@/lib/supabase";
-import { Icon, Site } from "../_components/site";
+import { Site } from "../_components/site";
 
-export const metadata: Metadata = { title: "My Points - Poin & Reward Laporan" };
+export const metadata: Metadata = { title: "Poin saya" };
 
 async function MyPointsContent() {
   const { supabase, user } = await verifiedAccount();
@@ -52,58 +52,27 @@ async function MyPointsContent() {
 
   return (
     <Site name={accountName(user) || "Akun"} variant="summary" activePage="points">
-      <main id="konten" className="site-width account-main" tabIndex={-1}>
-        <aside className="account-sidebar">
-          <p className="eyebrow muted">Navigasi</p>
-          <nav aria-label="Menu pengguna">
-            <Link className="icon-line" href="/akun">
-              <Icon name="summary-user-round" size={20} />
-              Profil saya
-            </Link>
-            <Link className="icon-line" href="/laporan-saya">
-              <Icon name="preferences-info" size={20} />
-              My Reports
-            </Link>
-            <Link className="icon-line current" aria-current="page" href="/poin-saya">
-              <Icon name="summary-circle-check" size={20} />
-              My Points
-            </Link>
-            <Link className="icon-line" href="/notifikasi">
-              <Icon name="preferences-circle-check" size={20} />
-              Notifikasi
-            </Link>
-            <Link className="icon-line" href="/riwayat-aktivitas">
-              <Icon name="summary-sliders-horizontal" size={20} />
-              Riwayat aktivitas
-            </Link>
-          </nav>
-        </aside>
-
+      <main id="konten" className="site-width user-page" tabIndex={-1}>
         <div className="page-stack">
-          <div className="page-heading">
-            <h1 className="profile-title">My Points & Reward</h1>
-            <p className="profile-meta">
-              <span>Apresiasi poin untuk setiap laporan lokasi valid yang membantu akurasi peta Aksesin.</span>
-            </p>
-          </div>
+          <h1>Poin saya</h1>
 
           {loadError && <p className="error" role="alert">{loadError}</p>}
 
           {/* Hero Total Points */}
           <section className="points-hero-card" aria-label="Total Poin Pengguna">
             <div>
-              <p className="small" style={{ opacity: 0.9, marginBottom: "4px" }}>TOTAL POIN ANDA</p>
+              <p className="small muted">Total poin</p>
               <p className="points-hero-val">{summary.totalPoints} Poin</p>
-              <p className="small" style={{ opacity: 0.85, marginTop: "6px" }}>
+              <p className="small muted">
                 Dari {summary.approvedReports} laporan yang disetujui admin
               </p>
             </div>
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <div className="button-row">
               <Link className="button secondary" href="/laporan-saya">
-                Lihat My Reports
+                Lihat laporan
               </Link>
               <Link className="button secondary" href="/beranda">
-                Laporkan Lokasi
+                Buka peta
               </Link>
             </div>
           </section>
@@ -161,9 +130,9 @@ async function MyPointsContent() {
               </div>
             </div>
 
-            {/* Riwayat Perolehan Poin */}
+            {/* Riwayat poin */}
             <div className="profile-block">
-              <h2 className="profile-block-title">Riwayat Perolehan Poin</h2>
+              <h2 className="profile-block-title">Riwayat poin</h2>
               {summary.transactions.length === 0 ? (
                 <p className="muted">
                   Belum ada poin yang diperoleh. Kirim laporan lokasi melalui halaman Peta dan dapatkan +{REPORT_BASE_POINTS} poin setelah disetujui admin!
@@ -196,7 +165,7 @@ async function MyPointsContent() {
                 <span className="small muted">Top 10 pengguna dengan poin tertinggi</span>
               </div>
               {summary.leaderboard.length === 0 ? (
-                <p className="muted">Belum ada kontributor di leaderboard saat ini.</p>
+                <p className="muted">Belum ada kontributor.</p>
               ) : (
                 <ol className="leaderboard-list" aria-label="Leaderboard poin tertinggi">
                   {summary.leaderboard.map((entry) => (
@@ -230,7 +199,7 @@ async function MyPointsContent() {
 
 export default function MyPointsPage() {
   return (
-    <Suspense fallback={<p className="loading" role="status">Memuat poin reward…</p>}>
+    <Suspense fallback={<p className="loading" role="status">Memuat poin…</p>}>
       <MyPointsContent />
     </Suspense>
   );

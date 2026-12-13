@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LoginPrompt } from "../../_components/login-prompt";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
 import {
   facilityLabels,
@@ -292,7 +292,12 @@ export function ExperienceNotes({
         {signedIn ? (
           <NoteForm placeId={placeId} onSaved={(facility) => done("Catatan ditambahkan.", facility)} />
         ) : (
-          <Link className="button secondary place-detail-login" href="/masuk">Masuk untuk menulis catatan</Link>
+          <LoginPrompt
+            className="button secondary place-detail-login"
+            description="Masuk ke akun Aksesin untuk menulis catatan pengalaman."
+          >
+            Tulis catatan
+          </LoginPrompt>
         )}
       </section>
     </>

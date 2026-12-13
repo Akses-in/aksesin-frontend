@@ -26,7 +26,7 @@ export async function register(form: FormData) {
   if (error?.code === "user_already_exists" || error?.code === "email_exists") redirect("/cek-email");
   if (error) return "Pendaftaran belum dapat diproses. Periksa alamat email dan coba lagi.";
 
-  if (data.session && data.user?.email_confirmed_at) redirect("/onboarding");
+  if (data.session && data.user?.email_confirmed_at) redirect("/beranda");
   redirect("/cek-email");
 }
 
@@ -65,13 +65,12 @@ export async function signInWithEmail(form: FormData) {
       : "Periksa kembali email dan passwordmu.";
   }
 
-  return finishSignIn(supabase);
+  return finishSignIn();
 }
 
-async function finishSignIn(supabase: Awaited<ReturnType<typeof serverSupabase>>): Promise<never> {
+async function finishSignIn(): Promise<never> {
   await clearPendingChallenge("login");
-  const { data: preferences } = await supabase.from("accessibility_preferences").select("user_id").maybeSingle();
-  redirect(preferences ? "/akun" : "/onboarding");
+  redirect("/beranda");
 }
 
 export async function signInWithWhatsApp(form: FormData) {
@@ -103,7 +102,7 @@ export async function verifySignInOtp(form: FormData) {
   const supabase = await serverSupabase(true);
   const { error } = await supabase.auth.setSession(await response.json());
   if (error) return "Sesi masuk belum dapat dibuat. Minta kode baru.";
-  return finishSignIn(supabase);
+  return finishSignIn();
 }
 
 export async function resendSignInOtp() {
@@ -161,7 +160,7 @@ async function finishWhatsAppRegistration(pending: { phone: string; challengeId:
   if (response.status === 204) redirect("/masuk?metode=whatsapp&terdaftar=1");
   const supabase = await serverSupabase(true);
   const { error } = await supabase.auth.setSession(await response.json());
-  redirect(error ? "/masuk?metode=whatsapp&terdaftar=1" : "/onboarding");
+  redirect(error ? "/masuk?metode=whatsapp&terdaftar=1" : "/beranda");
 }
 
 export async function resendWhatsAppOtp() {
@@ -183,7 +182,7 @@ export async function signOut() {
   if (error) redirect("/akun?keluar=gagal");
   await clearPendingChallenge("login");
   await clearPendingChallenge("phoneChange");
-  redirect("/masuk");
+  redirect("/beranda");
 }
 
 export async function savePreferences(form: FormData) {
@@ -208,7 +207,7 @@ export async function savePreferences(form: FormData) {
   revalidatePath("/beranda");
   revalidatePath("/akun");
   revalidatePath("/akun/edit");
-  redirect(form.get("context") === "settings" ? "/akun/edit?tersimpan=preferensi" : "/akun?tersimpan=preferensi");
+  redirect(form.get("context") === "settings" ? "/akun/edit?tersimpan=preferensi" : "/beranda");
 }
 
 export async function clearPreferences() {
@@ -230,5 +229,5 @@ export async function skipPreferences() {
     .upsert({ user_id: user.id, onboarding_skipped: true }, { ignoreDuplicates: true });
   if (error) redirect("/onboarding?lewati=gagal");
   revalidatePath("/akun");
-  redirect("/akun");
+  redirect("/beranda");
 }

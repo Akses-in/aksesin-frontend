@@ -8,7 +8,6 @@ import {
   reportStatuses,
   type AdminReportListResult,
   type LocationReport,
-  type ReportStatus,
 } from "@/lib/location-reports";
 import { RetryButton } from "../../_components/retry-button";
 import { adminAccessToken, adminApi } from "../_impor-osm/backend";
@@ -226,7 +225,7 @@ export async function ReportManagementSection({ searchParams }: { searchParams: 
         {/* Keputusan Admin (Approve / Reject / Request Revision) */}
         {report.status === "pending" || report.status === "revision_required" ? (
           <section className="status-card" aria-labelledby="admin-decision-title">
-            <h2 id="admin-decision-title">Review & Keputusan Admin</h2>
+            <h2 id="admin-decision-title">Keputusan laporan</h2>
             <ReportDecisionForms reportId={report.id} hasPhotos={report.images.length > 0} />
           </section>
         ) : (
@@ -287,54 +286,13 @@ export async function ReportManagementSection({ searchParams }: { searchParams: 
 
   return (
     <div className="page-stack">
-      {result.ok && (
-        <section className="status-card" aria-labelledby="report-summary-title">
-          <div className="status-heading">
-            <div>
-              <p className="small muted">RINGKASAN LAPORAN</p>
-              <h2 id="report-summary-title">Status Laporan Masuk</h2>
-            </div>
-            <span className="badge">
-              {Object.values(result.data.statusCounts).reduce((a, b) => a + b, 0)} total
-            </span>
-          </div>
-          <div className="badges">
-            <Link
-              href={listHref(filters, { status: "all", page: 1 })}
-              prefetch={false}
-              className={filters.status === "all" ? "badge active" : "badge"}
-            >
-              Semua: {Object.values(result.data.statusCounts).reduce((a, b) => a + b, 0)}
-            </Link>
-            {(reportStatuses as readonly ReportStatus[]).map((st) => {
-              const meta = reportStatusMeta[st];
-              const count = result.data.statusCounts[st] ?? 0;
-              return (
-                <Link
-                  key={st}
-                  href={listHref(filters, { status: st, page: 1 })}
-                  prefetch={false}
-                  className={meta.badgeClass}
-                  style={filters.status === st ? { outline: "2px solid var(--green)", outlineOffset: "1px" } : undefined}
-                >
-                  {meta.label}: {count}
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       <section className="status-card" aria-labelledby="report-table-title">
         <div className="status-heading">
-          <div>
-            <p className="small muted">MODERASI LAPORAN</p>
-            <h2 id="report-table-title">Daftar Laporan Lokasi</h2>
-          </div>
-          {result.ok && <span className="badge">{result.data.total} laporan</span>}
+          <h2 id="report-table-title">Daftar Laporan Lokasi</h2>
+          {result.ok && <span className="small muted">{result.data.total} laporan</span>}
         </div>
 
-        <Form action={BASE_PATH} className="osm-filters" scroll={false} prefetch={false}>
+        <Form key={backHref} action={BASE_PATH} className="osm-filters" scroll={false} prefetch={false}>
           <div className="field">
             <label htmlFor="report-filter-q">Cari ID laporan, nama user, atau lokasi</label>
             <div className="input-shell">
@@ -357,6 +315,7 @@ export async function ReportManagementSection({ searchParams }: { searchParams: 
                 {reportStatuses.map((st) => (
                   <option key={st} value={st}>
                     {reportStatusMeta[st].label}
+                    {result.ok && ` (${result.data.statusCounts[st] ?? 0})`}
                   </option>
                 ))}
               </select>
@@ -396,53 +355,34 @@ export async function ReportManagementSection({ searchParams }: { searchParams: 
           <p className="muted" role="status">Belum ada laporan lokasi yang cocok dengan filter.</p>
         ) : (
           <>
-            <div className="osm-table-wrap" tabIndex={0}>
-              <table className="osm-table">
-                <thead>
-                  <tr>
-                    <th>Report ID</th>
-                    <th>Nama User</th>
-                    <th>Nama Lokasi</th>
-                    <th>Kategori Report</th>
-                    <th>Tanggal Pengiriman</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.data.items.map((item) => {
-                    const meta = reportStatusMeta[item.status];
-                    const shortId = item.id.slice(0, 8);
-                    return (
-                      <tr key={item.id}>
-                        <td title={item.id}>
-                          <code>#{shortId}</code>
-                        </td>
-                        <td>{item.userName}</td>
-                        <td className="osm-table-note">
-                          <strong>{item.placeName}</strong>
-                        </td>
-                        <td>{item.categoryLabel}</td>
-                        <td>{formatDateId(item.createdAt)}</td>
-                        <td>
-                          <span className={meta.badgeClass}>{meta.label}</span>
-                        </td>
-                        <td>
-                          <Link
-                            className="button secondary"
-                            style={{ minHeight: "36px", padding: "4px 12px" }}
-                            href={`${backHref}${backHref.includes("?") ? "&" : "?"}id=${item.id}`}
-                            prefetch={false}
-                          >
-                            Detail
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <ul className="admin-report-list" aria-label="Laporan lokasi">
+              {result.data.items.map((item) => {
+                const status = reportStatusMeta[item.status];
+                const shortId = item.id.slice(0, 8);
+                return (
+                  <li key={item.id} className="admin-report-row">
+                    <div className="admin-report-info">
+                      <h3>{item.placeName}</h3>
+                      <p>{item.categoryLabel}</p>
+                      <p className="small muted">
+                        {item.userName} · {formatDateId(item.createdAt)} · <code>#{shortId}</code>
+                      </p>
+                    </div>
+                    <div className="admin-report-actions">
+                      <span className={status.badgeClass}>{status.label}</span>
+                      <Link
+                        className="button secondary"
+                        href={`${backHref}${backHref.includes("?") ? "&" : "?"}id=${encodeURIComponent(item.id)}`}
+                        aria-label={`Detail laporan ${item.placeName} #${shortId}`}
+                        prefetch={false}
+                      >
+                        Detail
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
 
             {totalPages > 1 && (
               <nav className="osm-pagination" aria-label="Navigasi halaman laporan">

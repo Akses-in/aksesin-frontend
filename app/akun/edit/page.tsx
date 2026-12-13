@@ -26,7 +26,6 @@ async function EditAccount({ params }: { params: PageProps<"/akun/edit">["search
     <Site name={name || "Akun"} variant="summary">
       <main id="konten" className="narrow-main page-stack" tabIndex={-1}>
         <div className="page-heading">
-          <p className="eyebrow">Pengaturan akun</p>
           <h1>Edit profil dan preferensi</h1>
           <p>Kelola data akun, cara masuk, dan kebutuhan aksesibilitasmu.</p>
         </div>

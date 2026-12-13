@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { readMyPlaceNoteActivities } from "@/lib/my-place-notes";
 import { contributionStatuses, type ContributionSummary } from "@/lib/place-contributions";
@@ -7,7 +6,7 @@ import { placeReviewActivity } from "@/lib/place-reviews";
 import { readSavedPlaces, savedPlaceActivity } from "@/lib/saved-places";
 import { accountName, verifiedAccount } from "@/lib/supabase";
 import { RetryButton } from "../_components/retry-button";
-import { Icon, Site } from "../_components/site";
+import { Site } from "../_components/site";
 import { ActivityFeed, type ActivityItem } from "./activity-feed";
 
 export const metadata: Metadata = { title: "Riwayat aktivitas" };
@@ -180,36 +179,9 @@ async function UserActivities({ searchParams }: Pick<PageProps<"/riwayat-aktivit
 
   return (
     <Site name={accountName(user) || "Akun"} variant="summary" activePage="activities">
-      <main id="konten" className="site-width account-main" tabIndex={-1}>
-        <aside className="account-sidebar">
-          <p className="eyebrow muted">Navigasi</p>
-          <nav aria-label="Menu pengguna">
-            <Link className="icon-line" href="/akun">
-              <Icon name="summary-user-round" size={20} />
-              Profil saya
-            </Link>
-            <Link className="icon-line current" aria-current="page" href="/riwayat-aktivitas">
-              <Icon name="preferences-circle-check" size={20} />
-              Riwayat aktivitas
-            </Link>
-            <Link className="icon-line" href="/lokasi-tersimpan">
-              <Icon name="summary-sliders-horizontal" size={20} />
-              Lokasi tersimpan
-            </Link>
-            <Link className="icon-line" href="/kartu-aksesibilitas">
-              <Icon name="register-shield-check" size={20} />
-              Kartu aksesibilitas
-            </Link>
-          </nav>
-        </aside>
-
+      <main id="konten" className="site-width user-page" tabIndex={-1}>
         <div className="page-stack">
-          <div className="page-heading">
-            <h1 className="profile-title">Riwayat Aktivitas & Kontribusi</h1>
-            <p className="profile-meta">
-              <span>Pantau seluruh riwayat aktivitas, komentar, review, dan lokasi yang telah Anda simpan.</span>
-            </p>
-          </div>
+          <h1>Riwayat aktivitas</h1>
 
           {loadFailed ? (
             <div className="panel page-stack">

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Flag } from "lucide-react";
+import { LoginPrompt } from "../../_components/login-prompt";
 import { ReportLocationModal } from "../../beranda/report-location-modal";
 
 export function PlaceDetailReportButton({
@@ -17,7 +18,14 @@ export function PlaceDetailReportButton({
 }) {
   const [open, setOpen] = useState(false);
 
-  if (!signedIn) return null;
+  if (!signedIn) {
+    return (
+      <LoginPrompt className="report-location-trigger" description="Masuk ke akun Aksesin untuk melaporkan lokasi ini.">
+        <Flag size={14} aria-hidden="true" />
+        Laporkan lokasi
+      </LoginPrompt>
+    );
+  }
 
   return (
     <>
@@ -27,7 +35,7 @@ export function PlaceDetailReportButton({
         onClick={() => setOpen(true)}
       >
         <Flag size={14} aria-hidden="true" />
-        Report Location
+        Laporkan lokasi
       </button>
       <ReportLocationModal
         placeId={placeId}
